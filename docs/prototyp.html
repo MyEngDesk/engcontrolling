@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EngControlling</title>
+<meta name="claude:search" content="Nástroj pro řízení ekonomiky malé inženýrské firmy: přehled výnosů, nákladů a marže projektů, vytížení zaměstnanců, výkazy hodin podle projektu a disciplíny, režijní náklady jako software a školení a fakturace. Uživatel zadává hodiny v týdenní mřížce nebo je importuje z CSV a sleduje dashboard s grafy. Podobné nástrojům typu controlling, PSA nebo timesheet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#eef2f4);--mut:light-dark(#5b6670,#9fb0ba);--red:#e3120b;--sl:light-dark(#2e6f8e,#6fb3d3);--pan:light-dark(#e3ecf0,#18252c);--line:light-dark(#cfd9de,#2a3a43);--ok:light-dark(#2d7a4b,#5fc08a);--warn:light-dark(#b8660b,#f0a54a);--in:light-dark(#fff,#0d1519)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Source Serif 4",Georgia,serif;font-weight:600;line-height:1.1;margin:0}
+h1{font-size:clamp(26px,4vw,40px)}h2{font-size:clamp(22px,3vw,30px);margin:28px 0 12px}h3{font-size:19px;margin:0 0 8px}
+a{color:var(--sl)}
+.scroll{overflow-x:auto}
+header{border-bottom:3px solid var(--ink)}
+.top{max-width:1240px;margin:auto;padding:14px 16px 0;display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.tab{background:var(--red);color:#fff;font:600 13px Inter;padding:4px 10px;align-self:flex-start}
+.top h1{flex:1 1 300px}
+nav{max-width:1240px;margin:auto;padding:0 16px;display:flex;gap:4px;overflow-x:auto}
+nav a{flex:none;padding:12px 12px 10px;text-decoration:none;color:var(--mut);font-weight:500;border-bottom:3px solid transparent;margin-bottom:-3px}
+nav a.on{color:var(--ink);border-color:var(--red)}
+main{max-width:1240px;margin:auto;padding:16px 16px 60px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0 16px}
+.bar .sp{flex:1}
+select,input,textarea{font:16px Inter,sans-serif;padding:9px 10px;border:1px solid var(--line);background:var(--in);color:var(--ink);border-radius:4px;min-height:44px}
+textarea{width:100%;min-height:160px;font:13px ui-monospace,monospace}
+button{font:500 15px Inter,sans-serif;min-height:44px;padding:8px 16px;border-radius:4px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+button.s{background:transparent;color:var(--ink);border-color:var(--line)}
+button.d{background:transparent;color:var(--red);border-color:var(--red)}
+button.x{min-height:34px;padding:4px 10px;font-size:13px;background:transparent;color:var(--sl);border-color:var(--line)}
+:focus-visible{outline:3px solid var(--sl);outline-offset:2px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+.kpi{background:var(--bg);padding:14px 16px}
+.kpi b{display:block;font:600 clamp(24px,3vw,32px)/1.1 "Source Serif 4",serif;margin:4px 0}
+.kpi span{color:var(--mut);font-size:13px}
+.kpi.hl b{color:var(--red)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(460px,100%),1fr));gap:16px 28px}
+.pan{background:var(--pan);padding:16px;border-top:2px solid var(--ink)}
+.lead{font:600 clamp(20px,2.6vw,26px)/1.25 "Source Serif 4",serif;margin:18px 0 14px;max-width:60ch}
+.note{color:var(--mut);font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--mut);font-size:13px;border-bottom:2px solid var(--ink);padding:6px 8px}
+td{border-bottom:1px solid var(--line);padding:7px 8px;vertical-align:top}
+td.n,th.n{text-align:right;white-space:nowrap}
+tr.cl{cursor:pointer}tr.cl:hover td{background:var(--pan)}
+.hb{display:grid;grid-template-columns:minmax(90px,30%) 1fr auto;gap:8px;align-items:center;font-size:14px;margin:5px 0}
+.hb i{display:block;height:14px;background:var(--sl)}
+.hb .tr{background:light-dark(#fff,#0d1519);height:14px;position:relative}
+.hb .tg{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.mb{display:grid;grid-template-columns:56px 1fr;gap:8px;align-items:center;font-size:13px;margin:6px 0}
+.mb div i{display:block;height:9px;margin:2px 0}
+.leg{display:flex;gap:14px;font-size:13px;color:var(--mut);margin-bottom:6px;flex-wrap:wrap}
+.leg i{display:inline-block;width:12px;height:9px;margin-right:5px}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 7px;border-radius:9px;white-space:nowrap}
+.t-ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.t-w{background:color-mix(in srgb,var(--warn) 20%,transparent);color:var(--warn)}
+.t-r{background:color-mix(in srgb,var(--red) 15%,transparent);color:var(--red)}
+.t-n{background:var(--pan);color:var(--mut)}
+.wk input{width:62px;min-height:38px;padding:6px;text-align:right}
+.wk select{min-height:38px;padding:6px;max-width:220px}
+.wk td{padding:4px}
+#ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:24px 12px;overflow:auto;z-index:9}
+#ov.on{display:flex}
+#dlg{background:var(--bg);max-width:720px;width:100%;padding:20px;border-top:4px solid var(--red)}
+.fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:12px;margin:14px 0}
+.fg label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut)}
+.fg label.w{grid-column:1/-1}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:4px;display:none;z-index:10;max-width:90vw}
+.empty{padding:28px;background:var(--pan);text-align:center}
+.steps{counter-reset:s;padding:0;list-style:none}
+.steps li{counter-increment:s;padding:8px 0 8px 40px;position:relative;border-bottom:1px solid var(--line)}
+.steps li::before{content:counter(s);position:absolute;left:0;top:6px;width:28px;height:28px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-weight:600;font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.hb i,.mb div i{transition:width .3s}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+<div class="top"><span class="tab">Controlling</span><h1 id="cname">EngControlling</h1></div>
+<nav id="nav">
+<a href="#prehled">Přehled</a><a href="#projekty">Projekty</a><a href="#lide">Lidé a vytížení</a><a href="#planovani">Plánování kapacit</a><a href="#hodiny">Výkaz hodin</a><a href="#naklady">Náklady</a><a href="#fakturace">Fakturace</a><a href="#nastaveni">Nastavení a import</a><a href="#metodika">Jak to počítá</a>
+</nav>
+</header>
+<main id="app"><p class="note">Načítám data…</p></main>
+<div id="ov"><div id="dlg" role="dialog" aria-modal="true"></div></div>
+<div id="toast"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const dstr=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pdate=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c||1)};
+const TODAY=dstr(new Date()),CURM=TODAY.slice(0,7);
+const num=v=>{const n=parseFloat(String(v??'').replace(/\s/g,'').replace(',','.'));return isFinite(n)?n:0};
+const kc=n=>Math.round(n||0).toLocaleString('cs-CZ')+' Kč';
+const tkc=n=>(Math.round((n||0)/100)/10).toLocaleString('cs-CZ')+' tis.';
+const hh=n=>(Math.round((n||0)*10)/10).toLocaleString('cs-CZ')+' h';
+const pc=n=>isFinite(n)?Math.round(n*100)+' %':'–';
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const MN=['led','úno','bře','dub','kvě','čvn','čvc','srp','zář','říj','lis','pro'];
+const mlab=m=>MN[+m.slice(5)-1]+' '+m.slice(2,4);
+const addM=(m,k)=>{const d=pdate(m+'-01');d.setMonth(d.getMonth()+k);return dstr(d).slice(0,7)};
+const mrange=(a,b)=>{const r=[];for(let m=a;m<=b&&r.length<240;m=addM(m,1))r.push(m);return r};
+
+/* ---------- výchozí nastavení ---------- */
+const DEF={company:'Moje inženýrská firma',levy:33.8,targetUtil:75,disciplines:['Strojní','Elektro','Stavební','Procesní','Potrubí (piping)','Projektové řízení','CAD / dokumentace'],
+costCats:['Software a licence','Hardware a IT','Školení a certifikace','Nájem a energie','Kancelář a provoz','Účetnictví a právní služby','Pojištění','Auta a cestovné','Marketing a obchod','Subdodávky','Ostatní'],
+internal:[['INT-REZ','Režie a administrativa'],['INT-OBCH','Obchod a nabídky'],['INT-SKOL','Školení (interní čas)'],['INT-VYV','Interní vývoj a standardy'],['INT-DOV','Dovolená a svátky'],['INT-NEM','Nemoc a lékař']]};
+const ABS=['INT-DOV','INT-NEM'];
+
+/* ---------- stav ---------- */
+const S={set:{...DEF},emps:[],projs:[],tdocs:[],costs:[],invs:[],plans:[]};
+const seen={};let db=null,ro=false,E=[];
+const st=(()=>{try{return JSON.parse(localStorage.getItem('ec-ui')||'{}')}catch(e){return{}}})();
+const ui={per:st.per||'ytd',from:st.from||CURM,to:st.to||CURM,wkEmp:st.wkEmp||'',wkStart:'',wkRows:null,tm:CURM,tEmp:'',tProj:'',pid:'',eid:'',...(window.claude?.hot?.data||{})};
+const keep=()=>{try{localStorage.setItem('ec-ui',JSON.stringify({per:ui.per,from:ui.from,to:ui.to,wkEmp:ui.wkEmp}))}catch(e){}};
+window.claude?.hot?.snapshot?.(()=>({per:ui.per,from:ui.from,to:ui.to,wkEmp:ui.wkEmp,wkStart:ui.wkStart,tm:ui.tm,pid:ui.pid,eid:ui.eid}));
+
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3200)}
+async function put(path,obj){if(!db)return toast('Úložiště není dostupné.');if(ro)return toast('Nemáte oprávnění zapisovat.');try{await db.doc(path).set(obj)}catch(e){if(e?.code==='invalid_argument'){ro=true}toast('Uložení selhalo ('+(e?.code||'chyba')+').');throw e}}
+async function del(path){if(!db)return;try{await db.doc(path).delete()}catch(e){toast('Smazání selhalo ('+(e?.code||'chyba')+').');throw e}}
+
+/* ---------- kalendář CZ ---------- */
+const HC={};
+function hol(y){if(HC[y])return HC[y];const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;
+const ea=new Date(y,mo-1,da),gf=new Date(ea),em=new Date(ea);gf.setDate(da-2);em.setDate(da+1);
+return HC[y]=new Set(['01-01','05-01','05-08','07-05','07-06','09-28','10-28','11-17','12-24','12-25','12-26',dstr(gf).slice(5),dstr(em).slice(5)])}
+const WD={};
+function frac(m){if(m<CURM)return 1;if(m>CURM)return 0;const d=pdate(m+'-01'),H=hol(d.getFullYear());let n=0;while(dstr(d)<=TODAY){const w=d.getDay();if(w&&w<6&&!H.has(dstr(d).slice(5)))n++;d.setDate(d.getDate()+1)}return wdays(m)?n/wdays(m):1}
+function wdays(m){if(WD[m]!=null)return WD[m];const d=pdate(m+'-01'),H=hol(d.getFullYear());let n=0;while(dstr(d).slice(0,7)===m){const w=d.getDay();if(w&&w<6&&!H.has(dstr(d).slice(5)))n++;d.setDate(d.getDate()+1)}return WD[m]=n}
+
+/* ---------- výpočty ---------- */
+const P=id=>S.projs.find(p=>p.id===id);const EM=id=>S.emps.find(e=>e.id===id);
+const isInt=p=>!p||p.type==='internal';
+const act=(e,m)=>(!e.from||e.from.slice(0,7)<=m)&&(!e.to||e.to.slice(0,7)>=m);
+const isHPP=e=>e.contract==='HPP';
+const mcost=e=>num(e.salary)*(1+num(S.set.levy)/100)+num(e.benefits);
+const crate=e=>isHPP(e)?mcost(e)/Math.max(1,num(e.weekHours||40)*52/12):num(e.hourCost);
+const cap=(e,m)=>act(e,m)?wdays(m)*frac(m)*num(e.weekHours||40)/5:0;
+const budgetH=p=>Object.values(p.budget||{}).reduce((a,b)=>a+num(b),0);
+const perRange=()=>{const y=CURM.slice(0,4);switch(ui.per){case 'm':return[CURM,CURM];case 'pm':{const m=addM(CURM,-1);return[m,m]}
+case 'q':{const q=Math.floor((+CURM.slice(5)-1)/3)*3+1;return[y+'-'+pad(q),y+'-'+pad(q+2)]}case '12':return[addM(CURM,-11),CURM];
+case 'all':{const ms=E.map(x=>x.d.slice(0,7)).sort();return[ms[0]||CURM,ms[ms.length-1]>CURM?ms[ms.length-1]:CURM]}case 'c':return[ui.from<=ui.to?ui.from:ui.to,ui.from<=ui.to?ui.to:ui.from];default:return[y+'-01',CURM]}};
+
+function rebuild(){E=[];for(const t of S.tdocs)for(const x of t.entries||[])E.push({...x,emp:t.emp,m:x.d.slice(0,7)});E.sort((a,b)=>a.d<b.d?-1:1)}
+function costIn(c,m){const cm=(c.date||'').slice(0,7),um=(c.until||'').slice(0,7);if(!cm||m<cm||(um&&m>um))return 0;
+if(c.rec==='month')return num(c.amount);if(c.rec==='year')return num(c.amount)/12;return m===cm?num(c.amount):0}
+function lifetime(){const L={};for(const p of S.projs)L[p.id]={h:0,cost:0};for(const x of E){const l=L[x.p];if(!l)continue;const e=EM(x.emp);l.h+=num(x.h);l.cost+=num(x.h)*(e?crate(e):0)}return L}
+function rate(p,e){return num(p.rate)||num(e?.billRate)}
+function calc(a,b){
+ const L=lifetime(),ms=mrange(a,b),R={ms,L,proj:{},emp:{},disc:{},cat:{},mon:{},tot:{rev:0,pers:0,dir:0,ovh:0,bill:0,cap:0,allh:0,lab:0}};
+ for(const m of ms)R.mon[m]={rev:0,pers:0,dir:0,ovh:0,bill:0,cap:0};
+ for(const p of S.projs)R.proj[p.id]={h:0,cost:0,rev:0,dir:0,disc:{},emp:{}};
+ for(const e of S.emps){R.emp[e.id]={h:0,bill:0,cap:0,abs:0,int:0,cost:0};for(const m of ms){const c=cap(e,m);R.emp[e.id].cap+=c;if(e.kind!=='admin'){R.mon[m].cap+=c}if(isHPP(e)&&act(e,m)){const v=mcost(e)*frac(m);R.mon[m].pers+=v;R.emp[e.id].cost+=v}}}
+ for(const x of E){if(x.m<a||x.m>b||!R.mon[x.m])continue;const p=P(x.p),e=EM(x.emp),h=num(x.h),cr=e?crate(e):0;R.tot.allh+=h;
+  const re=R.emp[x.emp];if(re){re.h+=h;if(p&&!isInt(p))re.bill+=h;else if(p&&ABS.includes(p.code))re.abs+=h;else re.int+=h}
+  if(e&&!isHPP(e)){R.mon[x.m].pers+=h*cr;if(re)re.cost+=h*cr}
+  if(!p)continue;const rp=R.proj[p.id];rp.h+=h;rp.cost+=h*cr;rp.disc[x.disc||'—']=(rp.disc[x.disc||'—']||0)+h;rp.emp[x.emp]=(rp.emp[x.emp]||0)+h;
+  if(!isInt(p)){R.disc[x.disc||'—']=(R.disc[x.disc||'—']||0)+h;R.mon[x.m].bill+=h;R.tot.lab+=h*cr;
+   let rv=0;if(p.type==='tm')rv=h*rate(p,e);else{const base=Math.max(budgetH(p),L[p.id].h);rv=base?num(p.value)*h/base:0}
+   rp.rev+=rv;R.mon[x.m].rev+=rv}}
+ for(const c of S.costs)for(const m of ms){const v=costIn(c,m)*(c.rec==='none'?1:frac(m));if(!v)continue;R.cat[c.cat]=(R.cat[c.cat]||0)+v;const p=P(c.project);if(p&&!isInt(p)){R.mon[m].dir+=v;R.proj[p.id].dir+=v}else R.mon[m].ovh+=v}
+ for(const m of ms){const o=R.mon[m];R.tot.rev+=o.rev;R.tot.pers+=o.pers;R.tot.dir+=o.dir;R.tot.ovh+=o.ovh;R.tot.bill+=o.bill;R.tot.cap+=o.cap}
+ const t=R.tot;t.cost=t.pers+t.dir+t.ovh;t.profit=t.rev-t.cost;t.util=t.cap?t.bill/t.cap:NaN;t.real=t.bill?t.rev/t.bill:0;t.be=t.bill?t.cost/t.bill:0;t.ovhRate=t.bill?(t.cost-t.lab-t.dir)/t.bill:0;
+ return R}
+function health(p,L){const bh=budgetH(p),l=L[p.id]||{h:0,cost:0},sp=bh?l.h/bh:NaN,pr=num(p.progress)/100;
+ const dir=S.costs.filter(c=>c.project===p.id).reduce((s,c)=>s+mrange((c.date||CURM).slice(0,7),CURM).reduce((a,m)=>a+costIn(c,m),0),0);
+ let rev=0;if(p.type==='tm'){for(const x of E)if(x.p===p.id)rev+=num(x.h)*rate(p,EM(x.emp))}else rev=num(p.value);
+ const eac=p.type==='tm'?l.cost+dir:(pr>0?(l.cost+dir)/pr:NaN);const mar=p.type==='tm'?(rev?(rev-l.cost-dir)/rev:NaN):(num(p.value)&&isFinite(eac)?(num(p.value)-eac)/num(p.value):NaN);
+ let tag=['t-ok','V pořádku'];if(p.status==='done')tag=['t-n','Dokončeno'];else if(p.status==='offer')tag=['t-n','Nabídka'];else if(p.type==='fixed'&&isFinite(sp)&&(sp>1||sp-pr>0.15))tag=['t-r','Překročení'];else if(p.type==='fixed'&&isFinite(sp)&&sp-pr>0.05)tag=['t-w','Sledovat'];else if(isFinite(mar)&&mar<0.1)tag=['t-w','Nízká marže'];
+ const inv=S.invs.filter(i=>i.project===p.id).reduce((s,i)=>s+num(i.amount),0);const earned=p.type==='tm'?rev:num(p.value)*Math.min(1,bh?l.h/Math.max(bh,l.h):pr);
+ return{bh,h:l.h,cost:l.cost,dir,sp,pr,rev,eac,mar,tag,inv,wip:earned-inv,earned}}
+
+/* ---------- vykreslení ---------- */
+const V={};let view='prehled';
+function render(){view=(location.hash.slice(1)||'prehled');if(!V[view])view='prehled';
+ document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+view));
+ $('#cname').textContent=S.set.company||'EngControlling';
+ const sy=window.scrollY;$('#app').innerHTML=V[view]();V[view].after?.();window.scrollTo(0,sy)}
+addEventListener('hashchange',()=>{window.scrollTo(0,0);render()});
+
+const periodBar=()=>{const[a,b]=perRange();return`<div class="bar"><label class="note" for="per">Období</label><select id="per">${[['m','Tento měsíc'],['pm','Minulý měsíc'],['q','Toto čtvrtletí'],['ytd','Od začátku roku'],['12','Posledních 12 měsíců'],['all','Vše'],['c','Vlastní…']].map(([v,t])=>`<option value="${v}"${ui.per===v?' selected':''}>${t}</option>`).join('')}</select>
+${ui.per==='c'?`<input type="month" id="pf" value="${esc(ui.from)}" aria-label="Od"><input type="month" id="pt" value="${esc(ui.to)}" aria-label="Do">`:''}<span class="note">${mlab(a)} – ${mlab(b)}</span></div>`};
+function bindPer(){$('#per')?.addEventListener('change',e=>{ui.per=e.target.value;keep();render()});$('#pf')?.addEventListener('change',e=>{ui.from=e.target.value;keep();render()});$('#pt')?.addEventListener('change',e=>{ui.to=e.target.value;keep();render()})}
+const hbar=(lab,v,max,txt,tg,col)=>`<div class="hb"><span>${esc(lab)}</span><div class="tr"><i style="width:${max?Math.min(100,v/max*100):0}%;${col?'background:'+col:''}"></i>${tg!=null?`<b class="tg" style="left:${Math.min(100,tg*100)}%"></b>`:''}</div><span class="note">${txt}</span></div>`;
+const empty=(t,btn)=>`<div class="empty"><p>${t}</p>${btn||''}</div>`;
+
+/* --- Přehled --- */
+V.prehled=()=>{
+ if(!S.emps.length&&!S.projs.length)return`<p class="lead">Zatím tu nejsou žádná data.</p>${empty('Začněte zadáním lidí a projektů, nebo si načtěte ukázková data a podívejte se, jak přehled funguje.','<button id="demo">Načíst ukázková data</button> <a href="#nastaveni">Nastavení</a>')}`;
+ const[a,b]=perRange(),R=calc(a,b),t=R.tot,tu=num(S.set.targetUtil)/100;
+ const risky=S.projs.filter(p=>p.status==='run'&&!isInt(p)).map(p=>[p,health(p,R.L)]).filter(([,h])=>h.tag[0]==='t-r'||h.tag[0]==='t-w');
+ const lead=`${t.profit>=0?'Firma je za období v zisku':'Firma je za období ve ztrátě'} ${kc(Math.abs(t.profit))}${t.rev?` (marže ${pc(t.profit/t.rev)})`:''}. Vytížení výkonných lidí je ${pc(t.util)} při cíli ${pc(tu)}${risky.length?`, ${risky.length} ${risky.length===1?'projekt potřebuje':'projekty potřebují'} pozornost`:''}.`;
+ const maxM=Math.max(1,...R.ms.map(m=>Math.max(R.mon[m].rev,R.mon[m].pers+R.mon[m].dir+R.mon[m].ovh)));
+ const ws=S.emps.filter(e=>e.active!==false&&e.kind!=='admin');
+ const dmax=Math.max(1,...Object.values(R.disc));const cats=Object.entries(R.cat).sort((x,y)=>y[1]-x[1]);const cmax=Math.max(1,...cats.map(c=>c[1]));
+ return periodBar()+`<p class="lead">${esc(lead)}</p>
+<div class="kpis">
+<div class="kpi"><span>Výnosy (odvedená práce)</span><b>${tkc(t.rev)}</b><span>Kč za období</span></div>
+<div class="kpi"><span>Náklady celkem</span><b>${tkc(t.cost)}</b><span>mzdy ${tkc(t.pers)} · režie ${tkc(t.ovh)} · přímé ${tkc(t.dir)}</span></div>
+<div class="kpi ${t.profit<0?'hl':''}"><span>Provozní výsledek</span><b>${tkc(t.profit)}</b><span>marže ${t.rev?pc(t.profit/t.rev):'–'}</span></div>
+<div class="kpi ${t.util<tu?'hl':''}"><span>Vytížení výkonných</span><b>${pc(t.util)}</b><span>${hh(t.bill)} fakturovatelných z ${hh(t.cap)}</span></div>
+<div class="kpi"><span>Realizovaná sazba</span><b>${Math.round(t.real).toLocaleString('cs-CZ')}</b><span>Kč / fakturovatelnou hodinu</span></div>
+<div class="kpi ${t.real<t.be?'hl':''}"><span>Bod zvratu</span><b>${Math.round(t.be).toLocaleString('cs-CZ')}</b><span>Kč/h potřeba k pokrytí všech nákladů</span></div>
+</div>
+<div class="grid2">
+<section><h2>Výnosy a náklady po měsících</h2><div class="leg"><span><i style="background:var(--sl)"></i>Výnosy</span><span><i style="background:var(--red)"></i>Náklady</span></div>
+${R.ms.slice(-12).map(m=>{const o=R.mon[m],c=o.pers+o.dir+o.ovh;return`<div class="mb"><span>${mlab(m)}</span><div title="Výnosy ${kc(o.rev)}, náklady ${kc(c)}"><i style="width:${o.rev/maxM*100}%;background:var(--sl)"></i><i style="width:${c/maxM*100}%;background:var(--red)"></i></div></div>`}).join('')}
+<p class="note">Aktuální měsíc se počítá jen do dneška (kapacita, mzdy i pravidelné náklady poměrně). Rozdíl realizované sazby a bodu zvratu je zisk na každé fakturovatelné hodině: ${kc(t.real-t.be)}.</p></section>
+<section><h2>Vytížení lidí</h2><p class="note">Fakturovatelné hodiny / kapacita. Svislá čára = cíl ${pc(tu)}.</p>
+${ws.map(e=>{const r=R.emp[e.id],u=r.cap?r.bill/r.cap:0;return hbar(e.name,u,1,pc(u)+' · '+hh(r.bill),tu,u<tu*0.8?'var(--warn)':'')}).join('')||'<p class="note">Žádní výkonní zaměstnanci.</p>'}</section>
+</div>
+<h2>Projekty v běhu</h2>${projTable(S.projs.filter(p=>p.status==='run'&&!isInt(p)),R)}
+<div class="grid2">
+<section><h2>Hodiny podle disciplíny</h2>${Object.entries(R.disc).sort((x,y)=>y[1]-x[1]).map(([d,h])=>hbar(d,h,dmax,hh(h))).join('')||'<p class="note">Bez dat.</p>'}</section>
+<section><h2>Náklady podle kategorie</h2>${cats.map(([c,v])=>hbar(c,v,cmax,tkc(v),null,'var(--red)')).join('')||'<p class="note">Bez nákladů.</p>'}</section>
+</div>`};
+V.prehled.after=()=>{bindPer();$('#demo')?.addEventListener('click',loadDemo);bindProjRows()};
+
+function projTable(list,R){if(!list.length)return'<p class="note">Žádné projekty.</p>';
+ return`<div class="scroll"><table class="stack"><thead><tr><th>Projekt</th><th>Typ</th><th class="n">Hodiny / rozpočet</th><th class="n">Čerpání</th><th class="n">Hotovo</th><th class="n">Výnos v období</th><th class="n">Marže (odhad)</th><th class="n">Nevyfakt.</th><th>Stav</th></tr></thead><tbody>
+${list.map(p=>{const h=health(p,R.L),r=R.proj[p.id]||{rev:0};return`<tr class="cl" data-p="${esc(p.id)}"><td><b>${esc(p.code)}</b> ${esc(p.name)}<br><span class="note">${esc(p.client||'')}</span></td><td>${p.type==='tm'?'Hodinově':'Fixní cena'}</td><td class="n">${hh(h.h)} / ${h.bh?hh(h.bh):'–'}</td><td class="n">${pc(h.sp)}</td><td class="n">${p.type==='tm'?'–':pc(h.pr)}</td><td class="n">${kc(r.rev)}</td><td class="n">${pc(h.mar)}</td><td class="n">${kc(h.wip)}</td><td><span class="tag ${h.tag[0]}">${h.tag[1]}</span></td></tr>`}).join('')}</tbody></table></div>`}
+function bindProjRows(){document.querySelectorAll('tr[data-p]').forEach(r=>r.addEventListener('click',()=>{ui.pid=r.dataset.p;location.hash='projekty';render()}))}
+
+/* --- Projekty --- */
+V.projekty=()=>{
+ const p=ui.pid&&P(ui.pid);if(p)return projDetail(p);
+ const R=calc(...perRange()),ext=S.projs.filter(p=>!isInt(p));
+ const grp=[['run','V běhu'],['offer','Nabídky'],['hold','Pozastaveno'],['done','Dokončeno']];
+ return`<div class="bar"><h2 style="margin:0">Projekty</h2><span class="sp"></span><button id="np">Nový projekt</button></div>
+${ext.length?grp.map(([s,t])=>{const l=ext.filter(p=>(p.status||'run')===s);return l.length?`<h3 style="margin-top:20px">${t} (${l.length})</h3>`+projTable(l,R):''}).join(''):empty('Zatím žádné projekty.')}
+<h3 style="margin-top:28px">Interní činnosti</h3><p class="note">Kódy pro čas, který se nefakturuje. Slouží pro výpočet vytížení a režie.</p>
+<div class="scroll"><table><thead><tr><th>Kód</th><th>Název</th><th class="n">Hodiny v období</th></tr></thead><tbody>${S.projs.filter(isInt).map(p=>`<tr class="cl" data-e="${esc(p.id)}"><td>${esc(p.code)}</td><td>${esc(p.name)}</td><td class="n">${hh(R.proj[p.id]?.h)}</td></tr>`).join('')}</tbody></table></div>
+<p><button class="s" id="ni">Přidat interní činnost</button></p>`};
+V.projekty.after=()=>{bindProjRows();$('#np')?.addEventListener('click',()=>projForm());$('#ni')?.addEventListener('click',()=>projForm({type:'internal'}));
+ document.querySelectorAll('tr[data-e]').forEach(r=>r.addEventListener('click',()=>projForm(P(r.dataset.e))));
+ $('#back')?.addEventListener('click',()=>{ui.pid='';render()});$('#ep')?.addEventListener('click',()=>projForm(P(ui.pid)))};
+function projDetail(p){const ms=E.map(x=>x.m).sort(),R=calc(ms[0]||CURM,ms[ms.length-1]>CURM?ms[ms.length-1]:CURM),h=health(p,R.L),r=R.proj[p.id],disc=S.set.disciplines.slice();
+ for(const d of Object.keys(r.disc))if(!disc.includes(d))disc.push(d);const pm=EM(p.pm);
+ const costs=S.costs.filter(c=>c.project===p.id),invs=S.invs.filter(i=>i.project===p.id);
+ return`<div class="bar"><button class="s" id="back">← Projekty</button><span class="sp"></span><button id="ep">Upravit projekt</button></div>
+<h2 style="margin-top:4px">${esc(p.code)} ${esc(p.name)}</h2><p class="note">${esc(p.client||'')} · ${p.type==='tm'?'hodinová sazba '+kc(p.rate)+'/h':'fixní cena '+kc(p.value)} · PM ${esc(pm?.name||'–')} · ${esc(p.start||'?')} → ${esc(p.end||'?')} <span class="tag ${h.tag[0]}">${h.tag[1]}</span></p>
+<div class="kpis"><div class="kpi"><span>Odpracováno</span><b>${hh(h.h)}</b><span>z rozpočtu ${h.bh?hh(h.bh):'–'} (${pc(h.sp)})</span></div>
+<div class="kpi"><span>Hotovo (odhad PM)</span><b>${p.type==='tm'?'–':pc(h.pr)}</b><span>${p.type==='fixed'&&isFinite(h.sp)?(h.sp>h.pr?'čerpání předbíhá postup':'čerpání odpovídá'):''}</span></div>
+<div class="kpi"><span>Náklady dosud</span><b>${tkc(h.cost+h.dir)}</b><span>práce ${tkc(h.cost)} · přímé ${tkc(h.dir)}</span></div>
+<div class="kpi"><span>${p.type==='tm'?'Výnos dosud':'Odhad nákladů na dokončení'}</span><b>${p.type==='tm'?tkc(h.rev):(isFinite(h.eac)?tkc(h.eac):'–')}</b><span>${p.type==='fixed'?'z ceny '+tkc(p.value):''}</span></div>
+<div class="kpi ${h.mar<0?'hl':''}"><span>Marže (odhad)</span><b>${pc(h.mar)}</b><span>před režií</span></div>
+<div class="kpi"><span>Vyfakturováno</span><b>${tkc(h.inv)}</b><span>nevyfakturováno ${tkc(h.wip)}</span></div></div>
+<div class="grid2"><section><h2>Hodiny podle disciplíny</h2><p class="note">Pruh = odpracováno, čára = rozpočet.</p>
+${disc.filter(d=>r.disc[d]||num(p.budget?.[d])).map(d=>{const b=num(p.budget?.[d]),v=r.disc[d]||0,mx=Math.max(b,v,1);return hbar(d,v,mx,hh(v)+' / '+(b?hh(b):'–'),b?b/mx:null,b&&v>b?'var(--red)':'')}).join('')||'<p class="note">Bez hodin.</p>'}</section>
+<section><h2>Hodiny podle lidí</h2>${Object.entries(r.emp).sort((a,b)=>b[1]-a[1]).map(([id,v])=>hbar(EM(id)?.name||'?',v,Math.max(...Object.values(r.emp)),hh(v)+' · '+kc(v*crate(EM(id)||{}))) ).join('')||'<p class="note">Bez hodin.</p>'}</section></div>
+<div class="grid2"><section><h2>Přímé náklady</h2>${costs.length?`<table><tbody>${costs.map(c=>`<tr><td>${esc(c.date)}</td><td>${esc(c.cat)}<br><span class="note">${esc(c.supplier||'')} ${esc(c.note||'')}</span></td><td class="n">${kc(c.amount)}</td></tr>`).join('')}</tbody></table>`:'<p class="note">Žádné.</p>'}</section>
+<section><h2>Faktury</h2>${invs.length?`<table><tbody>${invs.map(i=>`<tr><td>${esc(i.no)}</td><td>${esc(i.date)}</td><td class="n">${kc(i.amount)}</td><td>${i.paid?'<span class="tag t-ok">Zaplaceno</span>':'<span class="tag t-w">Čeká</span>'}</td></tr>`).join('')}</tbody></table>`:'<p class="note">Žádné.</p>'}</section></div>`}
+
+/* --- formuláře --- */
+function openDlg(html,bind){$('#dlg').innerHTML=html;$('#ov').classList.add('on');bind?.();$('#dlg').querySelector('input,select')?.focus()}
+function closeDlg(){$('#ov').classList.remove('on');$('#dlg').innerHTML=''}
+$('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeDlg()});addEventListener('keydown',e=>{if(e.key==='Escape')closeDlg()});
+const opt=(list,val)=>list.map(o=>{const[v,t]=Array.isArray(o)?o:[o,o];return`<option value="${esc(v)}"${String(val??'')===String(v)?' selected':''}>${esc(t)}</option>`}).join('');
+function fld(f,o){const v=o[f.k]??f.def??'';const id='f_'+f.k;let inp;
+ if(f.t==='sel')inp=`<select id="${id}">${opt(f.o,v)}</select>`;else if(f.t==='area')inp=`<textarea id="${id}" style="min-height:70px;font:15px Inter">${esc(v)}</textarea>`;
+ else inp=`<input id="${id}" type="${f.t||'text'}" ${f.t==='number'?'step="any" inputmode="decimal"':''} value="${esc(v)}">`;
+ return`<label class="${f.w?'w':''}">${esc(f.l)}${inp}</label>`}
+const rd=(fs)=>{const o={};for(const f of fs){const e=$('#f_'+f.k);if(!e)continue;o[f.k]=f.t==='number'?num(e.value):e.value.trim()}return o};
+function form(title,fs,o,save,extra='',onDel){openDlg(`<h3>${esc(title)}</h3><form id="fm"><div class="fg">${fs.map(f=>fld(f,o)).join('')}</div>${extra}<div class="bar"><button type="submit">Uložit</button><button type="button" class="s" id="cx">Zrušit</button><span class="sp"></span>${onDel?'<button type="button" class="d" id="dl">Smazat</button>':''}</div></form>`,()=>{
+ $('#cx').onclick=closeDlg;$('#fm').onsubmit=async e=>{e.preventDefault();try{await save(rd(fs));closeDlg();toast('Uloženo.')}catch(x){}};
+ if(onDel)$('#dl').onclick=()=>confirmDlg('Opravdu smazat? Tuto akci nelze vrátit.',async()=>{await onDel();toast('Smazáno.')})})}
+function confirmDlg(t,yes){openDlg(`<h3>Potvrzení</h3><p>${esc(t)}</p><div class="bar"><button class="d" id="yy">Ano, pokračovat</button><button class="s" id="nn">Zrušit</button></div>`,()=>{$('#nn').onclick=closeDlg;$('#yy').onclick=async()=>{closeDlg();try{await yes()}catch(e){}}})}
+
+function projForm(p){p=p||{};const ex=!!p.id,intl=p.type==='internal';
+ const fs=intl?[{k:'code',l:'Kód'},{k:'name',l:'Název'}]:[{k:'code',l:'Kód zakázky'},{k:'name',l:'Název'},{k:'client',l:'Klient'},{k:'pm',l:'Projektový manažer',t:'sel',o:[['','–'],...S.emps.map(e=>[e.id,e.name])]},
+ {k:'type',l:'Typ smlouvy',t:'sel',o:[['fixed','Fixní cena'],['tm','Hodinová sazba (T&M)']],def:'fixed'},{k:'value',l:'Cena zakázky bez DPH (Kč)',t:'number'},{k:'rate',l:'Hodinová sazba pro klienta (Kč/h, u T&M)',t:'number'},
+ {k:'billing',l:'Fakturace',t:'sel',o:[['milestones','Po milnících'],['monthly','Měsíčně podle odvedené práce']],def:p.type==='tm'?'monthly':'milestones'},
+ {k:'status',l:'Stav',t:'sel',o:[['offer','Nabídka'],['run','V běhu'],['hold','Pozastaveno'],['done','Dokončeno']],def:'run'},{k:'progress',l:'Hotovo podle PM (%)',t:'number'},{k:'start',l:'Začátek',t:'date'},{k:'end',l:'Plánovaný konec',t:'date'},{k:'extId',l:'ID v externím systému (volitelné)'}];
+ const disc=S.set.disciplines;const extra=intl?'':`<h3>Rozpočet hodin podle disciplín</h3><div class="fg">${disc.map((d,i)=>`<label>${esc(d)}<input id="b_${i}" type="number" step="any" inputmode="decimal" value="${esc(p.budget?.[d]??'')}"></label>`).join('')}<label>Vlastní disciplína (nová)<input id="nd" placeholder="např. HVAC"></label><label>Rozpočet nové disciplíny (h)<input id="ndb" type="number" step="any" inputmode="decimal"></label></div>
+<h3>Milníky fakturace</h3><p class="note">U fakturace po milnících. Z plánu se pak faktura vystaví jedním klikem v záložce Fakturace.</p><div class="scroll"><table id="mst"><tbody>${(p.milestones||[]).map(msRow).join('')}</tbody></table></div><button type="button" class="x" id="msa">+ Přidat milník</button>`;
+ form(ex?'Upravit projekt':(intl?'Nová interní činnost':'Nový projekt'),fs,p,async o=>{
+  if(!o.code)throw toast('Vyplňte kód.');const id=p.id||uid();const budget={};if(!intl)disc.forEach((d,i)=>{const v=num($('#b_'+i).value);if(v)budget[d]=v});
+  const nd=intl?'':$('#nd').value.trim();if(nd){if(!S.set.disciplines.includes(nd))await put('settings/main',{...S.set,disciplines:[...S.set.disciplines,nd],v2:true});if(num($('#ndb').value))budget[nd]=num($('#ndb').value)}
+  if(!intl)o.milestones=[...document.querySelectorAll('#mst tr')].map(r=>({id:r.dataset.id||uid(),name:r.querySelector('.mn').value.trim(),amount:num(r.querySelector('.ma').value),date:r.querySelector('.md').value,st:r.dataset.st||'plan',inv:r.dataset.inv||''})).filter(m=>m.name||m.amount);
+  await put('projects/'+id,{...p,...o,id,type:intl?'internal':o.type,budget})},extra,ex?async()=>{await del('projects/'+p.id);ui.pid='';render()}:null);
+ if(!intl){const bm=()=>document.querySelectorAll('.msd').forEach(b=>b.onclick=()=>b.closest('tr').remove());bm();$('#msa').onclick=()=>{$('#mst tbody').insertAdjacentHTML('beforeend',msRow({}));bm()}}}
+function msRow(m){return`<tr data-id="${esc(m.id||'')}" data-st="${esc(m.st||'plan')}" data-inv="${esc(m.inv||'')}"><td><input class="mn" value="${esc(m.name||'')}" placeholder="Název milníku" aria-label="Název milníku"></td><td><input class="ma" type="number" step="any" inputmode="decimal" value="${esc(m.amount||'')}" placeholder="Kč" aria-label="Částka" style="width:130px"></td><td><input class="md" type="date" value="${esc(m.date||'')}" aria-label="Datum"></td><td>${m.st==='invoiced'?'<span class="tag t-ok">Vyfakturováno</span>':''}</td><td><button type="button" class="x msd" aria-label="Odebrat milník">✕</button></td></tr>`}
+
+/* --- Lidé --- */
+V.lide=()=>{const[a,b]=perRange(),R=calc(a,b),tu=num(S.set.targetUtil)/100,ms=R.ms.slice(-12);
+ const act_=S.emps.filter(e=>e.active!==false),old=S.emps.filter(e=>e.active===false);
+ const um={};for(const e of S.emps){um[e.id]={};for(const m of ms){um[e.id][m]={b:0,c:cap(e,m)}}}
+ for(const x of E){if(!um[x.emp]?.[x.m])continue;if(!isInt(P(x.p)))um[x.emp][x.m].b+=num(x.h)}
+ const row=e=>{const r=R.emp[e.id],u=r.cap?r.bill/r.cap:NaN,rep=r.h/(r.cap||1);
+  return`<tr class="cl" data-m="${esc(e.id)}"><td><b>${esc(e.name)}</b><br><span class="note">${esc(e.role||'')}</span></td><td>${e.kind==='admin'?'Administrativa':'Výkonný'} · ${esc(e.contract||'HPP')}</td><td>${esc(e.discipline||'')}</td><td class="n">${kc(crate(e))}</td><td class="n">${hh(r.cap)}</td><td class="n">${hh(r.h)}${rep<0.85&&r.cap?' <span class="tag t-w" title="Vykázáno méně než 85 % kapacity">chybí výkaz?</span>':''}</td><td class="n">${hh(r.bill)}</td><td class="n">${hh(r.abs)}</td><td class="n">${e.kind==='admin'?'–':`<span class="tag ${u>=tu?'t-ok':u>=tu*0.8?'t-w':'t-r'}">${pc(u)}</span>`}</td></tr>`};
+ return periodBar()+`<div class="bar"><h2 style="margin:0">Lidé a vytížení</h2><span class="sp"></span><button id="ne">Nový člověk</button></div>
+${S.emps.length?`<div class="scroll"><table class="stack"><thead><tr><th>Jméno</th><th>Typ</th><th>Disciplína</th><th class="n">Náklad/h</th><th class="n">Kapacita</th><th class="n">Vykázáno</th><th class="n">Fakturovatelné</th><th class="n">Absence</th><th class="n">Vytížení</th></tr></thead><tbody>${act_.map(row).join('')}</tbody></table></div>
+<h2>Vytížení po měsících</h2><p class="note">Fakturovatelné hodiny / kapacita (pracovní dny × úvazek, bez českých svátků). Barva podle cíle ${pc(tu)}.</p>
+<div class="scroll"><table><thead><tr><th>Jméno</th>${ms.map(m=>`<th class="n">${mlab(m)}</th>`).join('')}</tr></thead><tbody>${act_.filter(e=>e.kind!=='admin').map(e=>`<tr><td>${esc(e.name)}</td>${ms.map(m=>{const c=um[e.id][m];if(!c.c)return'<td class="n note">–</td>';const u=c.b/c.c;return`<td class="n"><span class="tag ${u>=tu?'t-ok':u>=tu*0.8?'t-w':'t-r'}">${pc(u)}</span></td>`}).join('')}</tr>`).join('')}</tbody></table></div>
+${old.length?`<h3 style="margin-top:24px">Neaktivní</h3><table class="stack"><tbody>${old.map(row).join('')}</tbody></table>`:''}`:empty('Zatím žádní lidé.')}
+<p class="note">Náklad/h u zaměstnance = (hrubá mzda × (1 + odvody ${esc(S.set.levy)} %) + benefity) / měsíční fond hodin. U OSVČ a DPP se zadává přímo.</p>`};
+V.lide.after=()=>{bindPer();$('#ne').onclick=()=>empForm();document.querySelectorAll('tr[data-m]').forEach(r=>r.onclick=()=>empForm(EM(r.dataset.m)))};
+function empForm(e){e=e||{};const fs=[{k:'name',l:'Jméno'},{k:'role',l:'Pozice'},{k:'kind',l:'Typ práce',t:'sel',o:[['vykon','Výkonný (fakturovatelný)'],['admin','Administrativa / režie']],def:'vykon'},
+ {k:'contract',l:'Úvazek',t:'sel',o:[['HPP','HPP / zaměstnanec'],['OSVC','OSVČ / externista'],['DPP','DPP / DPČ']],def:'HPP'},{k:'discipline',l:'Hlavní disciplína',t:'sel',o:[['','–'],...S.set.disciplines]},
+ {k:'weekHours',l:'Úvazek (h/týden)',t:'number',def:40},{k:'salary',l:'Hrubá mzda (Kč/měs., HPP)',t:'number'},{k:'benefits',l:'Benefity a další náklady (Kč/měs.)',t:'number'},
+ {k:'hourCost',l:'Náklad Kč/h (OSVČ, DPP)',t:'number'},{k:'billRate',l:'Prodejní sazba Kč/h',t:'number'},{k:'from',l:'Nástup',t:'date'},{k:'to',l:'Odchod',t:'date'},{k:'active',l:'Aktivní',t:'sel',o:[['1','Ano'],['0','Ne']],def:'1'},{k:'extId',l:'ID v docházkovém systému (pro import)'}];
+ form(e.id?'Upravit: '+e.name:'Nový člověk',fs,{...e,active:e.active===false?'0':'1'},async o=>{if(!o.name)throw toast('Vyplňte jméno.');const id=e.id||uid();await put('employees/'+id,{...e,...o,id,active:o.active!=='0'})},'',e.id?()=>del('employees/'+e.id):null)}
+
+/* --- Plánování --- */
+const capF=(e,m)=>act(e,m)?wdays(m)*num(e.weekHours||40)/5:0;
+const PL=m=>S.plans.find(x=>x.month===m)?.alloc||[];
+const utag=u=>u>1.05?'t-r':u>=0.8?'t-ok':u>=0.5?'t-w':'t-n';
+V.planovani=()=>{if(!S.emps.length)return empty('Nejdřív přidejte lidi.');const ms=mrange(CURM,addM(CURM,5)),ws=S.emps.filter(e=>e.active!==false&&e.kind!=='admin'),L=lifetime();
+ const sum=(m,f)=>PL(m).filter(f).reduce((s,a)=>s+num(a.h),0);const pr=S.projs.filter(p=>!isInt(p)&&(p.status==='run'||p.status==='offer'||p.status==='hold'));
+ return`<p class="lead">Kdo bude na čem v příštích šesti měsících a kolik volné kapacity zbývá pro nové zakázky.</p>
+<h2>Vytížení lidí podle plánu</h2><p class="note">Naplánované hodiny / kapacita měsíce. Klikněte do buňky a rozdělte hodiny na projekty. Hodiny na nabídkách se počítají jako předběžné. Dovolenou plánujte jako interní činnost.</p>
+<div class="scroll"><table><thead><tr><th>Jméno</th>${ms.map(m=>`<th class="n">${mlab(m)}</th>`).join('')}</tr></thead><tbody>
+${ws.map(e=>`<tr><td>${esc(e.name)}<br><span class="note">${esc(e.discipline||'')}</span></td>${ms.map(m=>{const c=capF(e,m),h=sum(m,a=>a.emp===e.id),o=sum(m,a=>a.emp===e.id&&P(a.p)?.status==='offer'),u=c?h/c:0;
+ return`<td class="n cl" data-pe="${esc(e.id)}|${m}" style="cursor:pointer" tabindex="0" role="button" aria-label="Plán ${esc(e.name)} ${mlab(m)}"><span class="tag ${utag(u)}">${c?pc(u):'–'}</span><br><span class="note">${hh(h)}${o?' · '+hh(o)+' předb.':''}</span></td>`}).join('')}</tr>`).join('')}
+<tr><td><b>Volná kapacita</b></td>${ms.map(m=>{const c=ws.reduce((s,e)=>s+capF(e,m),0),h=sum(m,a=>ws.some(e=>e.id===a.emp));return`<td class="n"><b>${hh(c-h)}</b><br><span class="note">z ${hh(c)}</span></td>`}).join('')}</tr></tbody></table></div>
+<h2>Plán projektů</h2><p class="note">Zbývá = rozpočet hodin − odpracováno. Rozdíl ukazuje, kolik hodin ještě chybí naplánovat, nebo o kolik je plán nad rozpočtem.</p>
+${pr.length?`<div class="scroll"><table class="stack"><thead><tr><th>Projekt</th>${ms.map(m=>`<th class="n">${mlab(m)}</th>`).join('')}<th class="n">Plán celkem</th><th class="n">Zbývá z rozpočtu</th><th>Rozdíl</th></tr></thead><tbody>
+${pr.map(p=>{const hs=ms.map(m=>sum(m,a=>a.p===p.id)),t=hs.reduce((a,b)=>a+b,0),rem=budgetH(p)-(L[p.id]?.h||0),g=rem-t;
+ return`<tr><td><b>${esc(p.code)}</b> ${esc(p.name)}${p.status==='offer'?' <span class="tag t-n">nabídka</span>':''}</td>${hs.map(h=>`<td class="n">${h?hh(h):''}</td>`).join('')}<td class="n">${hh(t)}</td><td class="n">${budgetH(p)?hh(rem):'–'}</td><td>${!budgetH(p)?'':g>8?`<span class="tag t-w">nenaplánováno ${hh(g)}</span>`:g<-8?`<span class="tag t-r">plán nad rozpočtem ${hh(-g)}</span>`:'<span class="tag t-ok">sedí</span>'}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="note">Žádné projekty.</p>'}`};
+V.planovani.after=()=>document.querySelectorAll('[data-pe]').forEach(c=>{const go=()=>{const[e,m]=c.dataset.pe.split('|');planForm(e,m)};c.onclick=go;c.onkeydown=k=>{if(k.key==='Enter'||k.key===' '){k.preventDefault();go()}}});
+function planForm(eid,m){const e=EM(eid),rows=PL(m).filter(a=>a.emp===eid);const pl=[['','– vyberte –'],...S.projs.filter(p=>p.status!=='done').sort((a,b)=>(isInt(a)-isInt(b))||String(a.code).localeCompare(b.code)).map(p=>[p.id,p.code+' '+p.name+(p.status==='offer'?' (nabídka)':'')])];
+ const row=a=>`<tr><td><select class="pp" aria-label="Projekt">${opt(pl,a.p)}</select></td><td><input class="ph" type="number" step="any" inputmode="decimal" value="${esc(a.h||'')}" aria-label="Hodiny" style="width:100px"></td><td><button type="button" class="x prm" aria-label="Odebrat">✕</button></td></tr>`;
+ openDlg(`<h3>${esc(e?.name)} · ${mlab(m)}</h3><p class="note">Kapacita ${hh(capF(e,m))}. Rozdělte hodiny mezi projekty.</p><table id="plt"><tbody>${(rows.length?rows:[{}]).map(row).join('')}</tbody></table>
+<button type="button" class="x" id="pla">+ Přidat projekt</button><p id="pls" class="note"></p><div class="bar"><button id="plv">Uložit plán</button><button class="s" id="plc">Zrušit</button></div>`,()=>{
+ const bind=()=>{document.querySelectorAll('.prm').forEach(b=>b.onclick=()=>{b.closest('tr').remove();upd()});document.querySelectorAll('#plt input,#plt select').forEach(x=>x.oninput=upd)};
+ const upd=()=>{const t=[...document.querySelectorAll('.ph')].reduce((s,x)=>s+num(x.value),0),c=capF(e,m);$('#pls').textContent='Naplánováno '+hh(t)+' z '+hh(c)+(c?' ('+pc(t/c)+')':'')};
+ bind();upd();$('#pla').onclick=()=>{$('#plt tbody').insertAdjacentHTML('beforeend',row({}));bind()};$('#plc').onclick=closeDlg;
+ $('#plv').onclick=async()=>{if(!seen.plan)return toast('Data se ještě načítají.');const nw=[...document.querySelectorAll('#plt tr')].map(r=>({emp:eid,p:r.querySelector('.pp').value,h:num(r.querySelector('.ph').value)})).filter(a=>a.p&&a.h);
+  try{await put('plan/'+m,{month:m,alloc:[...PL(m).filter(a=>a.emp!==eid),...nw]});closeDlg();toast('Plán uložen.')}catch(x){}}})}
+
+/* --- Výkaz hodin --- */
+const monday=d=>{const x=pdate(d);x.setDate(x.getDate()-((x.getDay()+6)%7));return dstr(x)};
+const DN=['Po','Út','St','Čt','Pá','So','Ne'];
+function wkDays(){const r=[],d=pdate(ui.wkStart);for(let i=0;i<7;i++){r.push(dstr(d));d.setDate(d.getDate()+1)}return r}
+function wkLoad(){const days=wkDays(),m={};for(const x of E){if(x.emp!==ui.wkEmp||!days.includes(x.d))continue;const k=x.p+'|'+(x.disc||'');(m[k]=m[k]||{p:x.p,disc:x.disc||'',h:{},note:x.note||''}).h[x.d]=(m[k].h[x.d]||0)+num(x.h)}
+ ui.wkRows=Object.values(m);if(!ui.wkRows.length)ui.wkRows.push({p:'',disc:EM(ui.wkEmp)?.discipline||'',h:{},note:''})}
+V.hodiny=()=>{if(!S.emps.length)return empty('Nejdřív přidejte lidi v záložce Lidé a vytížení.');
+ if(!ui.wkEmp||!EM(ui.wkEmp))ui.wkEmp=S.emps.find(e=>e.active!==false)?.id||S.emps[0].id;if(!ui.wkStart)ui.wkStart=monday(TODAY);if(!ui.wkRows)wkLoad();
+ const days=wkDays(),e=EM(ui.wkEmp),H=hol(+days[0].slice(0,4));
+ const pl=[['','– vyberte –'],...S.projs.filter(p=>p.status!=='done'||ui.wkRows.some(r=>r.p===p.id)).sort((a,b)=>(isInt(a)-isInt(b))||String(a.code).localeCompare(b.code)).map(p=>[p.id,p.code+' '+p.name])];
+ const tot=days.map(d=>ui.wkRows.reduce((s,r)=>s+num(r.h[d]),0));
+ const tm=ui.tm,list=E.filter(x=>x.m===tm&&(!ui.tEmp||x.emp===ui.tEmp)&&(!ui.tProj||x.p===ui.tProj));
+ return`<h2 style="margin-top:4px">Týdenní výkaz</h2><p class="note">Zapište hodiny po dnech a uložte. Uložení nahradí všechny záznamy daného člověka v tomto týdnu.</p>
+<div class="bar"><select id="we" aria-label="Člověk">${opt(S.emps.filter(x=>x.active!==false||x.id===ui.wkEmp).map(x=>[x.id,x.name]),ui.wkEmp)}</select>
+<button class="s" id="wp" aria-label="Předchozí týden">←</button><input type="date" id="ws" value="${ui.wkStart}" aria-label="Týden"><button class="s" id="wn" aria-label="Další týden">→</button><span class="note">${esc(e?.name)} · úvazek ${num(e?.weekHours||40)} h/týden</span></div>
+<div class="scroll"><table class="wk"><thead><tr><th>Projekt / činnost</th><th>Disciplína</th>${days.map((d,i)=>`<th class="n">${DN[i]} ${+d.slice(8)}.${+d.slice(5,7)}.${H.has(d.slice(5))?' <span class="tag t-n">svátek</span>':''}</th>`).join('')}<th class="n">Celkem</th><th>Poznámka</th><th></th></tr></thead><tbody>
+${ui.wkRows.map((r,ri)=>`<tr><td><select data-r="${ri}" data-f="p">${opt(pl,r.p)}</select></td><td><select data-r="${ri}" data-f="disc">${opt([['','–'],...S.set.disciplines],r.disc)}</select></td>
+${days.map(d=>`<td><input data-r="${ri}" data-d="${d}" type="text" inputmode="decimal" value="${r.h[d]?esc(String(r.h[d]).replace('.',',')):''}" aria-label="Hodiny ${d}"></td>`).join('')}<td class="n"><b>${hh(Object.values(r.h).reduce((a,b)=>a+num(b),0))}</b></td>
+<td><input data-r="${ri}" data-f="note" value="${esc(r.note)}" style="width:160px" aria-label="Poznámka"></td><td><button class="x" data-rm="${ri}" aria-label="Odebrat řádek">✕</button></td></tr>`).join('')}
+<tr><td colspan="2"><button class="x" id="wa">+ Přidat řádek</button></td>${tot.map((t,i)=>`<td class="n"><b>${t?hh(t):''}</b></td>`).join('')}<td class="n"><b>${hh(tot.reduce((a,b)=>a+b,0))}</b></td><td colspan="2"></td></tr></tbody></table></div>
+<div class="bar"><button id="wsv">Uložit týden</button><button class="s" id="wcp">Zkopírovat řádky z minulého týdne</button><button class="s" id="wrl">Zahodit změny</button></div>
+<h2>Záznamy</h2><div class="bar"><input type="month" id="tm" value="${esc(tm)}" aria-label="Měsíc"><select id="tE" aria-label="Člověk"><option value="">Všichni</option>${opt(S.emps.map(x=>[x.id,x.name]),ui.tEmp)}</select><select id="tP" aria-label="Projekt"><option value="">Všechny projekty</option>${opt(S.projs.map(p=>[p.id,p.code+' '+p.name]),ui.tProj)}</select><span class="note">${list.length} záznamů · ${hh(list.reduce((s,x)=>s+num(x.h),0))}</span></div>
+${list.length?`<div class="scroll"><table class="stack"><thead><tr><th>Datum</th><th>Člověk</th><th>Projekt</th><th>Disciplína</th><th class="n">Hodiny</th><th>Poznámka</th><th>Zdroj</th><th></th></tr></thead><tbody>${list.slice(0,500).map(x=>`<tr><td>${esc(x.d)}</td><td>${esc(EM(x.emp)?.name||'?')}</td><td>${esc(P(x.p)?.code||'?')}</td><td>${esc(x.disc||'')}</td><td class="n">${hh(x.h)}</td><td>${esc(x.note||'')}</td><td class="note">${x.src==='import'?'import':'ručně'}</td><td><button class="x" data-dx="${esc(x.emp)}|${esc(x.id)}|${esc(x.m)}">Smazat</button></td></tr>`).join('')}</tbody></table></div>${list.length>500?'<p class="note">Zobrazeno prvních 500.</p>':''}`:'<p class="note">Žádné záznamy.</p>'}`};
+V.hodiny.after=()=>{const A=document.getElementById('app');
+ A.querySelectorAll('.wk [data-r]').forEach(el=>el.addEventListener('change',()=>{const r=ui.wkRows[+el.dataset.r];if(el.dataset.d){const v=num(el.value);if(v)r.h[el.dataset.d]=v;else delete r.h[el.dataset.d];render()}else r[el.dataset.f]=el.value;if(el.dataset.f==='p'){const p=P(el.value);if(isInt(p)&&p)r.disc=''}}));
+ A.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{ui.wkRows.splice(+b.dataset.rm,1);if(!ui.wkRows.length)ui.wkRows.push({p:'',disc:'',h:{},note:''});render()});
+ $('#wa').onclick=()=>{ui.wkRows.push({p:'',disc:EM(ui.wkEmp)?.discipline||'',h:{},note:''});render()};
+ $('#we').onchange=e=>{ui.wkEmp=e.target.value;keep();wkLoad();render()};
+ const sw=d=>{ui.wkStart=d;wkLoad();render()};$('#ws').onchange=e=>e.target.value&&sw(monday(e.target.value));
+ $('#wp').onclick=()=>{const d=pdate(ui.wkStart);d.setDate(d.getDate()-7);sw(dstr(d))};$('#wn').onclick=()=>{const d=pdate(ui.wkStart);d.setDate(d.getDate()+7);sw(dstr(d))};
+ $('#wrl').onclick=()=>{wkLoad();render()};
+ $('#wcp').onclick=()=>{const d=pdate(ui.wkStart);d.setDate(d.getDate()-7);const prev=[],ds=[];for(let i=0;i<7;i++){ds.push(dstr(d));d.setDate(d.getDate()+1)}
+  for(const x of E)if(x.emp===ui.wkEmp&&ds.includes(x.d)&&!prev.some(r=>r.p===x.p&&r.disc===(x.disc||'')))prev.push({p:x.p,disc:x.disc||'',h:{},note:''});
+  for(const r of prev)if(!ui.wkRows.some(w=>w.p===r.p&&w.disc===r.disc))ui.wkRows.push(r);ui.wkRows=ui.wkRows.filter(r=>r.p||Object.keys(r.h).length);if(!prev.length)toast('Minulý týden nemá žádné záznamy.');render()};
+ $('#wsv').onclick=saveWeek;
+ $('#tm').onchange=e=>{ui.tm=e.target.value||CURM;render()};$('#tE').onchange=e=>{ui.tEmp=e.target.value;render()};$('#tP').onchange=e=>{ui.tProj=e.target.value;render()};
+ A.querySelectorAll('[data-dx]').forEach(b=>b.onclick=async()=>{const[emp,id,m]=b.dataset.dx.split('|');const t=S.tdocs.find(t=>t.emp===emp&&t.month===m);if(!t)return;
+  await put('time/'+m+'_'+emp,{...t,entries:(t.entries||[]).filter(x=>x.id!==id)});toast('Záznam smazán.')})};
+async function saveWeek(){if(!seen.time)return toast('Data se ještě načítají, zkuste to za chvíli.');
+ const bad=ui.wkRows.find(r=>!r.p&&Object.keys(r.h).length);if(bad)return toast('U každého řádku s hodinami vyberte projekt.');
+ const days=wkDays(),emp=ui.wkEmp,byM={};for(const d of days)(byM[d.slice(0,7)]=byM[d.slice(0,7)]||[]).push(d);
+ for(const[m,ds]of Object.entries(byM)){const t=S.tdocs.find(t=>t.emp===emp&&t.month===m)||{month:m,emp,entries:[]};
+  const kept=(t.entries||[]).filter(x=>!ds.includes(x.d));const add=[];for(const r of ui.wkRows)for(const d of ds)if(num(r.h[d]))add.push({id:uid(),d,p:r.p,disc:r.disc||'',h:num(r.h[d]),note:r.note||'',src:'manual'});
+  const before=JSON.stringify((t.entries||[]).filter(x=>ds.includes(x.d)).map(x=>[x.d,x.p,x.disc,x.h,x.note]).sort()),after=JSON.stringify(add.map(x=>[x.d,x.p,x.disc,x.h,x.note]).sort());
+  if(before!==after)await put('time/'+m+'_'+emp,{month:m,emp,entries:[...kept,...add].sort((a,b)=>a.d<b.d?-1:1)})}
+ toast('Týden uložen.');ui.wkRows=null}
+
+/* --- Náklady --- */
+const REC=[['none','Jednorázově'],['month','Měsíčně'],['year','Ročně (rozpočítat po měsících)']];
+V.naklady=()=>{const[a,b]=perRange(),R=calc(a,b);const tot=Object.values(R.cat).reduce((x,y)=>x+y,0);const cats=Object.entries(R.cat).sort((x,y)=>y[1]-x[1]);
+ const list=S.costs.slice().sort((x,y)=>(y.date||'').localeCompare(x.date||''));
+ return periodBar()+`<div class="bar"><h2 style="margin:0">Náklady mimo mzdy</h2><span class="sp"></span><button id="nc">Přidat náklad</button></div>
+<div class="kpis"><div class="kpi"><span>Celkem za období</span><b>${tkc(tot)}</b><span>Kč bez DPH</span></div><div class="kpi"><span>Režie (bez projektu)</span><b>${tkc(R.tot.ovh)}</b><span>${R.tot.bill?kc(R.tot.ovh/R.tot.bill)+' na fakturovatelnou hodinu':''}</span></div><div class="kpi"><span>Přímé náklady projektů</span><b>${tkc(R.tot.dir)}</b><span>subdodávky, cestovné na zakázku…</span></div></div>
+<div class="grid2"><section><h2>Podle kategorie</h2>${cats.map(([c,v])=>hbar(c,v,cats[0][1],tkc(v),null,'var(--red)')).join('')||'<p class="note">Bez nákladů v období.</p>'}</section>
+<section><h2>Opakované náklady</h2><p class="note">Licence, nájem a další pravidelné platby se do měsíců rozpočítávají samy.</p>${list.filter(c=>c.rec!=='none'&&(!c.until||c.until>=TODAY)).map(c=>`<div class="hb"><span>${esc(c.supplier||c.cat)}</span><span class="note">${esc(c.cat)}</span><span>${kc(c.rec==='year'?num(c.amount)/12:c.amount)}/měs.</span></div>`).join('')||'<p class="note">Žádné.</p>'}</section></div>
+<h2>Všechny položky</h2>${list.length?`<div class="scroll"><table class="stack"><thead><tr><th>Od</th><th>Kategorie</th><th>Dodavatel / popis</th><th>Projekt</th><th>Opakování</th><th class="n">Částka</th></tr></thead><tbody>${list.map(c=>`<tr class="cl" data-c="${esc(c.id)}"><td>${esc(c.date)}</td><td>${esc(c.cat)}</td><td>${esc(c.supplier||'')}<br><span class="note">${esc(c.note||'')}</span></td><td>${esc(P(c.project)?.code||'režie')}</td><td>${esc((REC.find(r=>r[0]===c.rec)||REC[0])[1])}${c.until?' do '+esc(c.until):''}</td><td class="n">${kc(c.amount)}</td></tr>`).join('')}</tbody></table></div>`:empty('Zatím žádné náklady.')}`};
+V.naklady.after=()=>{bindPer();$('#nc').onclick=()=>costForm();document.querySelectorAll('tr[data-c]').forEach(r=>r.onclick=()=>costForm(S.costs.find(c=>c.id===r.dataset.c)))};
+function costForm(c){c=c||{date:TODAY,rec:'none'};const fs=[{k:'date',l:'Datum / platí od',t:'date'},{k:'cat',l:'Kategorie',t:'sel',o:S.set.costCats},{k:'supplier',l:'Dodavatel / popis'},{k:'amount',l:'Částka bez DPH (Kč)',t:'number'},
+ {k:'rec',l:'Opakování',t:'sel',o:REC},{k:'until',l:'Platí do (volitelné)',t:'date'},{k:'project',l:'Projekt (prázdné = režie firmy)',t:'sel',o:[['','Režie firmy'],...S.projs.filter(p=>!isInt(p)).map(p=>[p.id,p.code+' '+p.name])]},{k:'note',l:'Poznámka',w:1}];
+ form(c.id?'Upravit náklad':'Nový náklad',fs,c,async o=>{if(!o.date||!o.amount)throw toast('Vyplňte datum a částku.');const id=c.id||uid();await put('costs/'+id,{...c,...o,id})},'',c.id?()=>del('costs/'+c.id):null)}
+
+/* --- Fakturace --- */
+function billPlan(L){const it=[];for(const p of S.projs.filter(p=>!isInt(p)&&p.status!=='offer')){const bill=p.billing||(p.type==='tm'?'monthly':'milestones');
+ if(bill==='monthly'){const base=Math.max(budgetH(p),L[p.id]?.h||0);for(const m of mrange(addM(CURM,-3),CURM)){let a=0;for(const x of E)if(x.p===p.id&&x.m===m)a+=p.type==='tm'?num(x.h)*rate(p,EM(x.emp)):(base?num(p.value)*num(x.h)/base:0);
+  a-=S.invs.filter(i=>i.project===p.id&&i.period===m).reduce((s,i)=>s+num(i.amount),0);if(a>500)it.push({p,what:'Práce za '+mlab(m)+(m===CURM?' (rozpracováno)':''),amount:Math.round(a),date:dstr(new Date(+m.slice(0,4),+m.slice(5),0)),period:m,cur:m===CURM})}}
+ else for(const ms of p.milestones||[])if(ms.st!=='invoiced')it.push({p,what:ms.name||'Milník',amount:num(ms.amount),date:ms.date||'',ms:ms.id})}
+ return it.sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'))}
+let BP=[];
+V.fakturace=()=>{const L=lifetime();const ext=S.projs.filter(p=>!isInt(p)&&p.status!=='offer');const rows=ext.map(p=>[p,health(p,L)]);BP=billPlan(L);const now=BP.filter(b=>!b.cur&&b.date&&b.date<=TODAY);
+ const unpaid=S.invs.filter(i=>!i.paid),over=unpaid.filter(i=>i.due&&i.due<TODAY);const list=S.invs.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+ return`<div class="bar"><h2 style="margin:0">Fakturace a cash flow</h2><span class="sp"></span><button id="ni">Nová faktura</button></div>
+<div class="kpis"><div class="kpi ${now.length?'hl':''}"><span>K fakturaci teď</span><b>${tkc(now.reduce((s,b)=>s+b.amount,0))}</b><span>splatné milníky a uzavřené měsíce: ${now.length}</span></div>
+<div class="kpi"><span>Nevyfakturovaná práce</span><b>${tkc(rows.reduce((s,[,h])=>s+Math.max(0,h.wip),0))}</b><span>odvedeno, ale nevyfakturováno</span></div>
+<div class="kpi"><span>Čeká na zaplacení</span><b>${tkc(unpaid.reduce((s,i)=>s+num(i.amount),0))}</b><span>počet: ${unpaid.length}</span></div>
+<div class="kpi ${over.length?'hl':''}"><span>Po splatnosti</span><b>${tkc(over.reduce((s,i)=>s+num(i.amount),0))}</b><span>počet: ${over.length}</span></div></div>
+<h2>Plán fakturace</h2><p class="note">Projekty fakturované měsíčně ukazují odvedenou a dosud nevyfakturovanou práci za poslední měsíce. Projekty po milnících ukazují nevyfakturované milníky.</p>
+${BP.length?`<div class="scroll"><table class="stack"><thead><tr><th>Datum</th><th>Projekt</th><th>Co</th><th class="n">Částka</th><th>Stav</th><th></th></tr></thead><tbody>${BP.map((b,i)=>`<tr><td>${esc(b.date||'–')}</td><td><b>${esc(b.p.code)}</b> ${esc(b.p.name)}</td><td>${esc(b.what)}</td><td class="n">${kc(b.amount)}</td><td>${b.cur?'<span class="tag t-n">Průběžně</span>':b.date&&b.date<=TODAY?'<span class="tag t-r">K fakturaci</span>':'<span class="tag t-n">Plán</span>'}</td><td><button class="x" data-bi="${i}">Vystavit fakturu</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="note">Nic k fakturaci. Milníky se zadávají v nastavení projektu.</p>'}
+<h2>Stav fakturace projektů</h2><div class="scroll"><table class="stack"><thead><tr><th>Projekt</th><th class="n">Odvedeno (výnos)</th><th class="n">Vyfakturováno</th><th class="n">Rozdíl</th></tr></thead><tbody>${rows.map(([p,h])=>`<tr><td><b>${esc(p.code)}</b> ${esc(p.name)}</td><td class="n">${kc(h.earned)}</td><td class="n">${kc(h.inv)}</td><td class="n">${h.wip>0?`<span class="tag t-w">${kc(h.wip)}</span>`:kc(h.wip)}</td></tr>`).join('')}</tbody></table></div>
+<h2>Faktury</h2>${list.length?`<div class="scroll"><table class="stack"><thead><tr><th>Číslo</th><th>Projekt</th><th>Vystaveno</th><th>Splatnost</th><th class="n">Částka bez DPH</th><th>Stav</th></tr></thead><tbody>${list.map(i=>`<tr class="cl" data-i="${esc(i.id)}"><td>${esc(i.no)}</td><td>${esc(P(i.project)?.code||'')}</td><td>${esc(i.date)}</td><td>${esc(i.due||'')}</td><td class="n">${kc(i.amount)}</td><td>${i.paid?'<span class="tag t-ok">Zaplaceno '+esc(i.paid)+'</span>':(i.due&&i.due<TODAY?'<span class="tag t-r">Po splatnosti</span>':'<span class="tag t-w">Čeká</span>')}</td></tr>`).join('')}</tbody></table></div>`:empty('Zatím žádné faktury.')}`};
+V.fakturace.after=()=>{$('#ni').onclick=()=>invForm();document.querySelectorAll('[data-bi]').forEach(b=>b.onclick=()=>{const x=BP[+b.dataset.bi];const d=new Date();d.setDate(d.getDate()+14);invForm({date:TODAY,due:dstr(d),project:x.p.id,amount:x.amount,period:x.period||'',ms:x.ms||''})});document.querySelectorAll('tr[data-i]').forEach(r=>r.onclick=()=>invForm(S.invs.find(i=>i.id===r.dataset.i)))};
+function invForm(i){i=i||{date:TODAY};const fs=[{k:'no',l:'Číslo faktury'},{k:'project',l:'Projekt',t:'sel',o:[['','–'],...S.projs.filter(p=>!isInt(p)).map(p=>[p.id,p.code+' '+p.name])]},{k:'amount',l:'Částka bez DPH (Kč)',t:'number'},{k:'date',l:'Vystaveno',t:'date'},{k:'due',l:'Splatnost',t:'date'},{k:'paid',l:'Zaplaceno dne',t:'date'},{k:'period',l:'Za měsíc (u měsíční fakturace)',t:'month'}];
+ form(i.id?'Upravit fakturu':'Nová faktura'+(i.ms?' za milník':''),fs,i,async o=>{if(!o.project||!o.amount)throw toast('Vyplňte projekt a částku.');const id=i.id||uid();await put('invoices/'+id,{...i,...o,id});const p=P(o.project);if(i.ms&&p)await put('projects/'+p.id,{...p,milestones:(p.milestones||[]).map(m=>m.id===i.ms?{...m,st:'invoiced',inv:id}:m)})},'',i.id?()=>del('invoices/'+i.id):null)}
+
+/* --- Nastavení a import --- */
+V.nastaveni=()=>`<h2 style="margin-top:4px">Nastavení firmy</h2>
+<div class="fg"><label>Název firmy<input id="s_company" value="${esc(S.set.company)}"></label><label>Odvody zaměstnavatele (%)<input id="s_levy" type="number" step="any" value="${esc(S.set.levy)}"></label><label>Cílové vytížení výkonných (%)<input id="s_targetUtil" type="number" step="any" value="${esc(S.set.targetUtil)}"></label>
+<label class="w">Disciplíny (jedna na řádek, můžete přidat vlastní)<textarea id="s_disc" style="min-height:120px;font:15px Inter">${esc(S.set.disciplines.join('\n'))}</textarea></label>
+<label class="w">Kategorie nákladů (jedna na řádek)<textarea id="s_cats" style="min-height:160px;font:15px Inter">${esc(S.set.costCats.join('\n'))}</textarea></label></div>
+<div class="bar"><button id="ssv">Uložit nastavení</button>${S.projs.some(isInt)?'':'<button class="s" id="sint">Vytvořit výchozí interní činnosti</button>'}</div>
+<div class="grid2"><section class="pan"><h3>Import hodin z CSV</h3><p class="note">Pro export z docházkového nebo timesheet systému. Sloupce v tomto pořadí, oddělené středníkem nebo čárkou, první řádek může být hlavička:</p>
+<p><code>datum;zamestnanec;projekt;disciplina;hodiny;poznamka</code></p><p class="note">Datum ve tvaru 2026-12-17 nebo 17.12.2026. Zaměstnanec = jméno nebo ID v docházkovém systému. Projekt = kód zakázky nebo ID v externím systému. Duplicitní řádky se přeskočí.</p>
+<input type="file" id="csv" accept=".csv,.txt,text/csv" aria-label="CSV soubor"><div id="csvr"></div></section>
+<section class="pan"><h3>Záloha a přenos dat</h3><p class="note">Zkopírujte JSON a uložte si ho, nebo sem vložte zálohu a obnovte ji (přepíše všechna data).</p>
+<div class="bar"><button class="s" id="jx">Zobrazit zálohu</button><button class="s" id="jc">Kopírovat</button></div><textarea id="jt" placeholder="Sem vložte zálohu pro obnovení"></textarea><div class="bar"><button class="s" id="ji">Obnovit ze zálohy</button></div></section></div>
+<h2>Ukázková data</h2><p>Pro vyzkoušení: 8 lidí, 5 projektů, 4 měsíce výkazů, náklady a faktury.</p><div class="bar"><button class="s" id="demo">Načíst ukázková data</button><button class="d" id="wipe">Smazat všechna data</button></div>`;
+V.nastaveni.after=()=>{$('#ssv').onclick=async()=>{const lines=id=>$(id).value.split('\n').map(s=>s.trim()).filter(Boolean);
+ await put('settings/main',{...S.set,company:$('#s_company').value.trim(),levy:num($('#s_levy').value),targetUtil:num($('#s_targetUtil').value),disciplines:lines('#s_disc'),costCats:lines('#s_cats'),v2:true});toast('Nastavení uloženo.')};
+ $('#sint')?.addEventListener('click',async()=>{for(const[c,n]of DEF.internal){const id='int-'+c.toLowerCase();await put('projects/'+id,{id,code:c,name:n,type:'internal',status:'run'})}toast('Vytvořeno.')});
+ $('#demo').onclick=loadDemo;$('#wipe').onclick=()=>confirmDlg('Smazat všechna data v nástroji? Doporučujeme si nejdřív zkopírovat zálohu.',wipe);
+ $('#jx').onclick=()=>{$('#jt').value=JSON.stringify({v:1,settings:S.set,employees:S.emps,projects:S.projs,time:S.tdocs,costs:S.costs,invoices:S.invs,plans:S.plans})};
+ $('#jc').onclick=async()=>{try{await navigator.clipboard.writeText($('#jt').value||JSON.stringify({v:1,settings:S.set,employees:S.emps,projects:S.projs,time:S.tdocs,costs:S.costs,invoices:S.invs,plans:S.plans}));toast('Zkopírováno.')}catch(e){toast('Kopírování se nepovedlo, označte text ručně.')}};
+ $('#ji').onclick=()=>{let d;try{d=JSON.parse($('#jt').value)}catch(e){return toast('Neplatný JSON.')}if(!d||!Array.isArray(d.employees))return toast('Tohle nevypadá jako záloha.');confirmDlg('Obnovit ze zálohy? Současná data budou nahrazena.',async()=>{await wipe(true);await writeAll(d);toast('Obnoveno.')})};
+ $('#csv').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>csvPreview(String(r.result));r.readAsText(f,'utf-8')}};
+function parseCSV(t){const L=t.replace(/^\uFEFF/,'').split(/\r?\n/).filter(l=>l.trim());if(!L.length)return[];const sep=(L[0].match(/;/g)||[]).length>=(L[0].match(/,/g)||[]).length?';':',';
+ return L.map(l=>{const o=[];let c='',q=false;for(const ch of l){if(ch==='"'){q=!q}else if(ch===sep&&!q){o.push(c);c=''}else c+=ch}o.push(c);return o.map(s=>s.trim())})}
+const normD=s=>{let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return m[1]+'-'+pad(m[2])+'-'+pad(m[3]);m=s.match(/^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})/);return m?m[3]+'-'+pad(m[2])+'-'+pad(m[1]):''};
+let pending=[];
+function csvPreview(t){const rows=parseCSV(t);const ok=[],err=[];const lc=s=>String(s||'').toLowerCase();
+ rows.forEach((r,i)=>{const d=normD(r[0]||'');if(!d){if(i>0)err.push(`Řádek ${i+1}: neplatné datum`);return}
+  const e=S.emps.find(x=>lc(x.extId)===lc(r[1])&&r[1])||S.emps.find(x=>lc(x.name)===lc(r[1]));const p=S.projs.find(x=>lc(x.code)===lc(r[2]))||S.projs.find(x=>x.extId&&lc(x.extId)===lc(r[2]));const h=num(r[4]);
+  if(!e)return err.push(`Řádek ${i+1}: neznámý člověk „${r[1]}“`);if(!p)return err.push(`Řádek ${i+1}: neznámý projekt „${r[2]}“`);if(!h)return err.push(`Řádek ${i+1}: nulové hodiny`);
+  const disc=S.set.disciplines.find(x=>lc(x)===lc(r[3]))||r[3]||e.discipline||'';
+  if(E.some(x=>x.emp===e.id&&x.d===d&&x.p===p.id&&(x.disc||'')===disc&&num(x.h)===h&&(x.note||'')===(r[5]||'')))return;ok.push({emp:e.id,d,p:p.id,disc,h,note:r[5]||''})});
+ pending=ok;$('#csvr').innerHTML=`<p><b>${ok.length}</b> nových záznamů (${hh(ok.reduce((s,x)=>s+x.h,0))}), ${err.length} chyb.</p>${err.length?`<ul class="note">${err.slice(0,12).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${ok.length?'<button id="cimp">Importovat</button>':''}`;
+ $('#cimp')?.addEventListener('click',async()=>{if(!seen.time)return toast('Data se ještě načítají.');const g={};for(const x of pending){const k=x.d.slice(0,7)+'_'+x.emp;(g[k]=g[k]||[]).push({id:uid(),d:x.d,p:x.p,disc:x.disc,h:x.h,note:x.note,src:'import'})}
+  for(const[k,add]of Object.entries(g)){const[m,emp]=[k.slice(0,7),k.slice(8)];const t=S.tdocs.find(t=>t.emp===emp&&t.month===m)||{entries:[]};await put('time/'+k,{month:m,emp,entries:[...(t.entries||[]),...add].sort((a,b)=>a.d<b.d?-1:1)})}
+  toast('Importováno '+pending.length+' záznamů.');pending=[];$('#csvr').innerHTML=''})}
+
+async function wipe(silent){const all=[...S.emps.map(x=>'employees/'+x.id),...S.projs.map(x=>'projects/'+x.id),...S.tdocs.map(x=>'time/'+x.month+'_'+x.emp),...S.costs.map(x=>'costs/'+x.id),...S.invs.map(x=>'invoices/'+x.id),...S.plans.map(x=>'plan/'+x.month)];
+ for(const p of all)await del(p);ui.pid='';ui.wkRows=null;if(silent!==true)toast('Data smazána.')}
+async function writeAll(d){if(d.settings)await put('settings/main',d.settings);for(const x of d.employees||[])await put('employees/'+x.id,x);for(const x of d.projects||[])await put('projects/'+x.id,x);
+ for(const x of d.time||[])await put('time/'+x.month+'_'+x.emp,x);for(const x of d.costs||[])await put('costs/'+x.id,x);for(const x of d.invoices||[])await put('invoices/'+x.id,x);for(const x of d.plans||[])await put('plan/'+x.month,x)}
+
+/* --- ukázková data --- */
+async function loadDemo(){if(!db)return toast('Úložiště není dostupné.');if(S.emps.length||S.projs.filter(p=>!isInt(p)).length)return toast('Ukázková data jdou načíst jen do prázdného nástroje. Nejdřív smažte data.');
+ toast('Načítám ukázková data…');let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+ const m0=addM(CURM,-3),from=m0+'-01';
+ const emps=[['e1','Jan Novák','Vedoucí projektů','vykon','HPP','Projektové řízení',85000,3000,0,1600],['e2','Petra Svobodová','Konstruktérka','vykon','HPP','Strojní',62000,2000,0,1250],['e3','Tomáš Dvořák','Konstruktér','vykon','HPP','Strojní',55000,2000,0,1150],
+ ['e4','Lucie Černá','Projektantka elektro','vykon','HPP','Elektro',60000,2000,0,1250],['e5','Martin Procházka','Statik','vykon','HPP','Stavební',68000,2000,0,1350],['e6','Karel Veselý','CAD technik (OSVČ)','vykon','OSVC','CAD / dokumentace',0,0,520,850],
+ ['e7','Eva Marková','Office manager','admin','HPP','',42000,1500,0,0],['e8','Ondřej Kučera','Junior konstruktér','vykon','HPP','Strojní',38000,1500,0,900]].map(([id,name,role,kind,contract,discipline,salary,benefits,hourCost,billRate])=>({id,name,role,kind,contract,discipline,salary,benefits,hourCost,billRate,weekHours:40,active:true,from,extId:id.toUpperCase()}));
+ const projs=[{id:'p1',code:'Z2601',name:'Linka balení – rekonstrukce',client:'Pack Systems s.r.o.',pm:'e1',type:'fixed',value:1850000,status:'run',progress:55,start:from,budget:{'Strojní':900,'Potrubí (piping)':200,'Elektro':300,'Projektové řízení':120,'CAD / dokumentace':250},billing:'milestones',milestones:[{id:'m1',name:'Záloha při podpisu',amount:370000,date:m0+'-28',st:'invoiced',inv:'i1'},{id:'m2',name:'Koncepční návrh',amount:462500,date:addM(m0,2)+'-25',st:'invoiced',inv:'i4'},{id:'m3',name:'Výrobní dokumentace',amount:647500,date:addM(m0,4)+'-15',st:'plan'},{id:'m4',name:'Předání a uvedení do provozu',amount:370000,date:addM(m0,6)+'-30',st:'plan'}]},
+ {id:'p2',code:'Z2602',name:'Hala skladu – statika a DPS',client:'LogiPark a.s.',pm:'e1',type:'fixed',value:960000,status:'run',progress:40,start:from,budget:{'Stavební':420,'CAD / dokumentace':180,'Projektové řízení':60},billing:'monthly'},
+ {id:'p3',code:'Z2603',name:'Inženýrská podpora výroby',client:'Strojírny Morava a.s.',pm:'e2',type:'tm',rate:1250,status:'run',start:from,budget:{'Strojní':600}},
+ {id:'p4',code:'Z2604',name:'Rozvaděče RM1–RM4',client:'Pack Systems s.r.o.',pm:'e4',type:'fixed',value:420000,status:'run',progress:70,start:from,budget:{'Elektro':260,'CAD / dokumentace':60},billing:'milestones',milestones:[{id:'m5',name:'Schémata ke schválení',amount:168000,date:addM(m0,2)+'-10',st:'plan'},{id:'m6',name:'Dokumentace skutečného provedení',amount:252000,date:addM(m0,4)+'-20',st:'plan'}]},
+ {id:'p5',code:'N2605',name:'Nabídka – úpravna vody',client:'Vodárny Jih',pm:'e1',type:'fixed',value:2400000,status:'offer',progress:0,budget:{'Procesní':900,'Stavební':400,'Elektro':300}},
+ ...DEF.internal.map(([c,n])=>({id:'int-'+c.toLowerCase(),code:c,name:n,type:'internal',status:'run'}))];
+ const plan={e1:[['p1','Projektové řízení',.35],['p2','Projektové řízení',.15],['int-int-obch','',.25],['int-int-rez','',.15]],e2:[['p1','Strojní',.55],['p3','Strojní',.3]],e3:[['p1','Potrubí (piping)',.2],['p1','Strojní',.25],['p3','Strojní',.35],['int-int-vyv','',.08]],
+ e4:[['p4','Elektro',.5],['p1','Elektro',.35]],e5:[['p2','Stavební',.7],['int-int-obch','',.1]],e6:[['p1','CAD / dokumentace',.5],['p2','CAD / dokumentace',.3],['p4','CAD / dokumentace',.15]],e7:[['int-int-rez','',1]],e8:[['p3','Strojní',.5],['p1','Strojní',.2],['int-int-skol','',.12]]};
+ const tdocs={};const d=pdate(from),end=pdate(TODAY);
+ while(d<=end){const ds=dstr(d),w=d.getDay(),m=ds.slice(0,7);if(w&&w<6){for(const e of emps){const k=m+'_'+e.id;const t=tdocs[k]=tdocs[k]||{month:m,emp:e.id,entries:[]};
+  if(hol(d.getFullYear()).has(ds.slice(5))){if(e.contract==='HPP')t.entries.push({id:uid(),d:ds,p:'int-int-dov',disc:'',h:8,note:'Svátek',src:'manual'});continue}
+  if(rnd()<0.05&&e.contract==='HPP'){t.entries.push({id:uid(),d:ds,p:rnd()<0.6?'int-int-dov':'int-int-nem',disc:'',h:8,note:'',src:'manual'});continue}
+  let left=8;for(const[p,disc,sh]of plan[e.id]){const h=Math.round(8*sh*(0.7+rnd()*0.6)*2)/2;const v=Math.min(left,h);if(v>0){t.entries.push({id:uid(),d:ds,p,disc,h:v,note:'',src:'manual'});left-=v}}
+  if(left>0&&e.contract==='HPP')t.entries.push({id:uid(),d:ds,p:'int-int-rez',disc:'',h:left,note:'',src:'manual'})}}d.setDate(d.getDate()+1)}
+ const costs=[['c1',from,'Software a licence','Autodesk – AutoCAD a Inventor (3×)',126000,'year'],['c2',from,'Software a licence','SolidWorks Professional (2×)',98000,'year'],['c3',from,'Software a licence','Microsoft 365 Business',4200,'month'],
+ ['c4',from,'Software a licence','EPLAN Electric P8',52000,'year'],['c5',from,'Nájem a energie','Kancelář 180 m²',48000,'month'],['c6',from,'Účetnictví a právní služby','Externí účetní',9500,'month'],['c7',from,'Pojištění','Profesní odpovědnost',36000,'year'],
+ ['c8',from,'Auta a cestovné','Leasing 2 vozů',21000,'month'],['c9',addM(m0,1)+'-12','Školení a certifikace','Kurz SolidWorks Simulation – Ondřej',18500,'none'],['c10',addM(m0,2)+'-05','Hardware a IT','Pracovní stanice pro CAD',64000,'none'],
+ ['c11',addM(m0,1)+'-20','Subdodávky','Výpočet MKP – externí',85000,'none','p1'],['c12',addM(m0,2)+'-08','Auta a cestovné','Cesty na stavbu',6400,'none','p2'],['c13',addM(m0,2)+'-15','Školení a certifikace','Autorizace ČKAIT – poplatky',7500,'none']]
+  .map(([id,date,cat,supplier,amount,rec,project])=>({id,date,cat,supplier,amount,rec,project:project||'',until:'',note:''}));
+ const invs=[['i1','FV26001','p1',370000,m0+'-28',addM(m0,1)+'-12',addM(m0,1)+'-10'],['i2','FV26002','p3',198000,addM(m0,1)+'-05',addM(m0,1)+'-19',addM(m0,1)+'-25'],['i3','FV26003','p2',192000,addM(m0,1)+'-28',addM(m0,2)+'-12',''],
+ ['i4','FV26004','p1',462500,addM(m0,2)+'-25',addM(m0,3)+'-08',''],['i5','FV26005','p3',176000,addM(m0,2)+'-04',addM(m0,2)+'-18',addM(m0,2)+'-20']].map(([id,no,project,amount,date,due,paid])=>({id,no,project,amount,date,due,paid}));
+ const plans=[];for(let k=0;k<4;k++){const m=addM(CURM,k),al=[];for(const e of emps){if(e.kind==='admin')continue;const c=capF(e,m);for(const[p,,sh]of plan[e.id]){if(p.startsWith('int-')||(p==='p4'&&k>1))continue;const h=Math.round(c*sh*(k<2?0.95:0.7)/4)*4;const ex=al.find(x=>x.emp===e.id&&x.p===p);if(ex)ex.h+=h;else if(h)al.push({emp:e.id,p,h})}}
+  if(k>=2){al.push({emp:'e5',p:'p5',h:60},{emp:'e4',p:'p5',h:40})}plans.push({month:m,alloc:al})}
+ await writeAll({settings:{...DEF,...S.set,company:'Ukázka Engineering s.r.o.',v2:true},employees:emps,projects:projs,time:Object.values(tdocs),costs,invoices:invs.map(i=>({...i,period:({i2:m0,i3:m0,i5:addM(m0,1)})[i.id]||''})),plans});toast('Ukázková data načtena.')}
+
+/* --- metodika --- */
+V.metodika=()=>`<p class="lead">Jak nástroj počítá a jak ho doporučuji používat.</p>
+<div class="grid2"><section><h2>Týdenní rytmus</h2><ol class="steps">
+<li><b>Každý pátek</b> vyplní každý svůj týdenní výkaz (nebo se hodiny naimportují z docházky).</li>
+<li><b>Každý měsíc</b> PM aktualizuje u projektů s fixní cenou „% hotovo“ a zapíšou se nové náklady a faktury.</li>
+<li><b>Majitel</b> se dívá na Přehled: marže, vytížení, bod zvratu a projekty v riziku.</li>
+<li><b>Čtvrtletně</b> zkontrolovat sazby: realizovaná sazba musí být nad bodem zvratu.</li></ol></section>
+<section><h2>Klíčové ukazatele</h2><table><tbody>
+<tr><td><b>Výnos</b></td><td>T&M: hodiny × sazba. Fixní cena: cena × (hodiny v období / max(rozpočet hodin, odpracováno)).</td></tr>
+<tr><td><b>Náklady</b></td><td>Mzdy HPP včetně odvodů v plné výši (platí se i bez hodin), OSVČ a DPP podle hodin, režijní a přímé náklady.</td></tr>
+<tr><td><b>Vytížení</b></td><td>Fakturovatelné hodiny / kapacita. Kapacita = pracovní dny bez svátků × úvazek. Zdravý cíl pro inženýry je 70–85 %.</td></tr>
+<tr><td><b>Bod zvratu</b></td><td>Všechny náklady / fakturovatelné hodiny. Minimální průměrná sazba, při které firma nevydělává ani neprodělává.</td></tr>
+<tr><td><b>Marže projektu</b></td><td>Fixní cena: (cena − odhad nákladů na dokončení) / cena, kde odhad = náklady dosud / % hotovo. Je před režií.</td></tr>
+<tr><td><b>Riziko</b></td><td>Čerpání hodin předbíhá % hotovo o víc než 15 bodů nebo překročí rozpočet.</td></tr>
+<tr><td><b>Plán kapacit</b></td><td>Naplánované hodiny / kapacita měsíce. Volná kapacita říká, kolik práce můžete ještě prodat.</td></tr>
+<tr><td><b>Nevyfakturováno</b></td><td>Odvedená práce mínus vystavené faktury.</td></tr></tbody></table></section></div>
+<h2>Napojení na docházkový systém</h2><p>Dnes funguje import CSV v záložce Nastavení. Každý člověk a projekt má pole „ID v externím systému“, podle kterého se záznamy párují. Plné automatické napojení (API) je další krok, záleží na tom, jaký systém používáte.</p>`;
+
+/* ---------- start ---------- */
+render();
+(async()=>{
+ const to=setTimeout(()=>{if(!seen.employees){$('#app').insertAdjacentHTML('afterbegin','<p class="note">Data se zatím nepodařilo načíst. Zkontrolujte připojení, stránka to zkouší dál.</p>')}},10000);
+ db=await window.claude?.use?.('db').catch(()=>null);
+ if(!db){clearTimeout(to);$('#app').innerHTML='<p class="lead">Úložiště dat není v tomto zobrazení dostupné.</p><p>Otevřete nástroj na claude.ai přihlášení jako vlastník.</p>';return}
+ try{const u=await window.claude.use('user');const w=await u?.can?.('data.write');if(w===false)ro=true}catch(e){}
+ let q=0;const rr=()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;if(!$('#ov').classList.contains('on')&&!document.activeElement?.closest?.('.wk'))render();else pendingR=true})};let pendingR=false;
+ setInterval(()=>{if(pendingR&&!$('#ov').classList.contains('on')&&!document.activeElement?.closest?.('.wk')){pendingR=false;render()}},800);
+ const sub=(name,cb)=>db.collection(name).onSnapshot(s=>{cb(s.docs.map(d=>({...d.data(),id:d.data().id||d.id})));if(!s.metadata.fromCache){seen[name]=true;clearTimeout(to)}rr()},e=>{clearTimeout(to);toast('Chyba načítání ('+(e?.code||'')+').')});
+ db.doc('settings/main').onSnapshot(s=>{S.set={...DEF,...(s.exists?s.data():{})};if(!S.set.v2&&!S.set.disciplines.some(d=>/piping|potrub/i.test(d)))S.set.disciplines=[...S.set.disciplines,'Potrubí (piping)'];rr()},()=>{});
+ sub('employees',a=>{S.emps=a.sort((x,y)=>String(x.name).localeCompare(y.name,'cs'))});
+ sub('projects',a=>{S.projs=a.sort((x,y)=>String(x.code).localeCompare(y.code))});
+ sub('time',a=>{S.tdocs=a.map(x=>({...x,id:undefined}));rebuild();if(!document.activeElement?.closest?.('.wk'))ui.wkRows=null});
+ sub('costs',a=>{S.costs=a});sub('invoices',a=>{S.invs=a});sub('plan',a=>{S.plans=a.map(x=>({...x,id:undefined}))});
+})();
+}
+</script>
+</body>
+</html>
