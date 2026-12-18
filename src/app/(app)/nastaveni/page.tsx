@@ -1,5 +1,6 @@
 import { requireManager } from '@/lib/context'
-import { addItem, deleteItem, renameItem, saveOrg } from './actions'
+import { addItem, clearDemo, deleteItem, loadDemo, renameItem, saveOrg } from './actions'
+import { DEMO_PREFIX } from '@/lib/demo'
 
 function List({ kind, title, items }: { kind: 'disc' | 'cat'; title: string; items: { id: string; name: string }[] }) {
   return (
@@ -28,9 +29,24 @@ export default async function Settings() {
     supabase.from('cost_categories').select('id, name').eq('org_id', org.id).order('sort'),
     supabase.from('memberships').select('user_id, role, employee_id').eq('org_id', org.id),
   ])
+  const { count: demo } = await supabase.from('employees').select('id', { count: 'exact', head: true }).eq('org_id', org.id).like('ext_id', `${DEMO_PREFIX}%`)
   return (
     <>
-      <h2 style={{ marginTop: 4 }}>Nastavení firmy</h2>
+      <section className="pan" style={{ marginTop: 4 }}>
+        <h3>Ukázková data</h3>
+        {demo ? (
+          <>
+            <p>Ukázková data jsou načtená: lidé označení „(ukázka)“ a zakázky DEMO-01 až DEMO-05. Smazáním zmizí jen ona, vaše vlastní data zůstanou.</p>
+            <form action={clearDemo}><button className="d">Smazat ukázková data</button></form>
+          </>
+        ) : (
+          <>
+            <p>Pro vyzkoušení: 8 lidí, 5 zakázek, hodiny za poslední 4 měsíce, náklady, faktury, milníky a plán kapacit. Vaše vlastní data zůstanou, ukázku jde kdykoli smazat.</p>
+            <form action={loadDemo}><button>Načíst ukázková data</button></form>
+          </>
+        )}
+      </section>
+      <h2>Nastavení firmy</h2>
       <form action={saveOrg}>
         <div className="fg">
           <label>Název firmy<input name="name" defaultValue={org.name} disabled={role !== 'owner'} /></label>
