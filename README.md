@@ -15,6 +15,7 @@ Controlling pro malé inženýrské firmy (2–30 lidí): ekonomika projektů, v
 | Výkaz hodin | týdenní mřížka, kopírování minulého týdne, import CSV z docházky |
 | Náklady | jednorázové i opakované (měsíčně / ročně rozpočítané), režie nebo přímo na projekt |
 | Fakturace | plán fakturace, vystavení faktury z milníku jedním klikem, splatnost |
+| Reporty | report pro vedení (9 grafů: výsledek a kumulovaný výsledek, vytížení vs. cíl, sazba vs. bod zvratu, klienti, příspěvek projektů, struktura hodin, disciplíny, stáří pohledávek; zásoba práce a nabídky; tisk do PDF), analýza dat (kontingenční tabulka: řádky × sloupce × ukazatel s filtry a hotovými dotazy), exporty CSV pro Excel |
 | Nastavení | odvody, cílové vytížení, vlastní disciplíny a kategorie nákladů |
 
 ## Role a přístupy

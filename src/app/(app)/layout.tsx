@@ -4,7 +4,7 @@ import { signOut } from '../login/actions'
 
 const MANAGER: [string, string][] = [
   ['/', 'Přehled'], ['/projekty', 'Projekty'], ['/lide', 'Lidé a vytížení'], ['/planovani', 'Plánování'],
-  ['/hodiny', 'Výkaz hodin'], ['/naklady', 'Náklady'], ['/fakturace', 'Fakturace'], ['/nastaveni', 'Nastavení'],
+  ['/hodiny', 'Výkaz hodin'], ['/naklady', 'Náklady'], ['/fakturace', 'Fakturace'], ['/reporty', 'Reporty'], ['/nastaveni', 'Nastavení'],
 ]
 const EMPLOYEE: [string, string][] = [['/hodiny', 'Můj výkaz']]
 
