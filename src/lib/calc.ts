@@ -260,3 +260,201 @@ export function periodRange(key: string, today: string, from?: string, to?: stri
     default: return [`${y}-01`, cur]
   }
 }
+
+/* ───────────────────────── Reporting ───────────────────────── */
+
+/**
+ * Jeden řádek „datové kostky“ pro reporty: hodiny člověka na projektu v měsíci
+ * (s výnosem a nákladem práce), nebo přímý náklad projektu v měsíci.
+ */
+export interface Fact {
+  month: string
+  employee_id: string | null
+  project_id: string | null
+  discipline_id: string | null
+  category_id: string | null
+  client: string | null
+  ptype: Project['type'] | null
+  pm_id: string | null
+  h: number // hodiny
+  bh: number // fakturovatelné hodiny
+  rev: number // výnos
+  lab: number // náklad práce
+  dir: number // přímé náklady projektu
+}
+
+/** Všechna data za období rozložená na fakta. Režie a mzdy bez hodin sem nepatří (nejsou přiřaditelné). */
+export function facts(d: Data, from: string, to: string, c = new Ctx(d)): Fact[] {
+  const out: Fact[] = []
+  for (const h of d.hours) {
+    const m = ym(h.month)
+    if (m < from || m > to) continue
+    const p = c.proj.get(h.project_id), e = c.emp.get(h.employee_id), hrs = n(h.hours)
+    const billable = !!p && !isInternal(p)
+    out.push({
+      month: m, employee_id: h.employee_id, project_id: h.project_id, discipline_id: h.discipline_id, category_id: null,
+      client: p?.client_name || null, ptype: p?.type ?? null, pm_id: p?.pm_id ?? null,
+      h: hrs, bh: billable ? hrs : 0, rev: p ? c.revenue(p, e, hrs) : 0, lab: hrs * (e ? c.rateCost(e) : 0), dir: 0,
+    })
+  }
+  for (const cost of d.costs) {
+    const p = cost.project_id ? c.proj.get(cost.project_id) : undefined
+    if (!p || isInternal(p)) continue
+    for (const m of monthRange(from, to)) {
+      const v = costInMonth(cost, m) * (cost.recurrence === 'none' ? 1 : c.frac(m))
+      if (!v) continue
+      out.push({
+        month: m, employee_id: null, project_id: p.id, discipline_id: null, category_id: cost.category_id,
+        client: p.client_name || null, ptype: p.type, pm_id: p.pm_id, h: 0, bh: 0, rev: 0, lab: 0, dir: v,
+      })
+    }
+  }
+  return out
+}
+
+export type Dim = 'project' | 'client' | 'employee' | 'discipline' | 'ptype' | 'pm' | 'month' | 'quarter' | 'year' | 'category'
+export const DIMS: [Dim, string][] = [
+  ['project', 'Projekt'], ['client', 'Klient'], ['employee', 'Člověk'], ['discipline', 'Disciplína'], ['ptype', 'Typ zakázky'],
+  ['pm', 'Vedoucí projektu'], ['month', 'Měsíc'], ['quarter', 'Čtvrtletí'], ['year', 'Rok'], ['category', 'Kategorie přímého nákladu'],
+]
+export type Metric = 'h' | 'bh' | 'rev' | 'lab' | 'dir' | 'contrib' | 'margin' | 'rate' | 'billshare'
+/** [klíč, název, jednotka] */
+export const METRICS: [Metric, string, 'h' | 'kc' | 'pct' | 'kch'][] = [
+  ['h', 'Hodiny celkem', 'h'], ['bh', 'Fakturovatelné hodiny', 'h'], ['rev', 'Výnos', 'kc'], ['lab', 'Náklad práce', 'kc'],
+  ['dir', 'Přímé náklady', 'kc'], ['contrib', 'Příspěvek (výnos − práce − přímé)', 'kc'], ['margin', 'Marže projektu %', 'pct'],
+  ['rate', 'Realizovaná sazba (Kč/h)', 'kch'], ['billshare', 'Podíl fakturovatelných hodin', 'pct'],
+]
+
+export const dimKey = (f: Fact, dim: Dim): string => {
+  switch (dim) {
+    case 'project': return f.project_id ?? '—'
+    case 'client': return f.client ?? '—'
+    case 'employee': return f.employee_id ?? '—'
+    case 'discipline': return f.discipline_id ?? '—'
+    case 'ptype': return f.ptype ?? '—'
+    case 'pm': return f.pm_id ?? '—'
+    case 'month': return f.month
+    case 'quarter': return `${f.month.slice(0, 4)} Q${Math.floor((+f.month.slice(5, 7) - 1) / 3) + 1}`
+    case 'year': return f.month.slice(0, 4)
+    case 'category': return f.category_id ?? '—'
+  }
+}
+
+export interface Agg { h: number; bh: number; rev: number; lab: number; dir: number }
+const zero = (): Agg => ({ h: 0, bh: 0, rev: 0, lab: 0, dir: 0 })
+const add = (a: Agg, f: Agg) => { a.h += f.h; a.bh += f.bh; a.rev += f.rev; a.lab += f.lab; a.dir += f.dir }
+
+/** Hodnota metriky ze součtů. Poměrové metriky se počítají až ze součtů, ne průměrem řádků. */
+export function metricValue(a: Agg, m: Metric): number {
+  switch (m) {
+    case 'contrib': return a.rev - a.lab - a.dir
+    case 'margin': return a.rev ? (a.rev - a.lab - a.dir) / a.rev : NaN
+    case 'rate': return a.bh ? a.rev / a.bh : NaN
+    case 'billshare': return a.h ? a.bh / a.h : NaN
+    default: return a[m]
+  }
+}
+
+export type Filters = Partial<Record<Dim, string>>
+export interface Pivot {
+  cols: string[]
+  rows: { key: string; cells: Record<string, Agg>; total: Agg }[]
+  colTotals: Record<string, Agg>
+  total: Agg
+}
+
+/** Kontingenční tabulka: řádky podle `row`, volitelně sloupce podle `col`, s filtry. */
+export function pivot(fs: Fact[], row: Dim, col: Dim | null, filters: Filters = {}): Pivot {
+  const flt = Object.entries(filters).filter(([, v]) => v) as [Dim, string][]
+  const rows = new Map<string, { key: string; cells: Record<string, Agg>; total: Agg }>()
+  const colSet = new Set<string>(), colTotals: Record<string, Agg> = {}, total = zero()
+  for (const f of fs) {
+    if (flt.some(([k, v]) => dimKey(f, k) !== v)) continue
+    const rk = dimKey(f, row), ck = col ? dimKey(f, col) : ''
+    let r = rows.get(rk)
+    if (!r) rows.set(rk, (r = { key: rk, cells: {}, total: zero() }))
+    if (col) {
+      colSet.add(ck)
+      add((r.cells[ck] ??= zero()), f)
+      add((colTotals[ck] ??= zero()), f)
+    }
+    add(r.total, f)
+    add(total, f)
+  }
+  return { cols: [...colSet].sort(), rows: [...rows.values()], colTotals, total }
+}
+
+/** Seřadí řádky pivotu: časové dimenze chronologicky, ostatní sestupně podle metriky. */
+export function sortPivot(p: Pivot, row: Dim, m: Metric) {
+  const timeDim = row === 'month' || row === 'quarter' || row === 'year'
+  const v = (a: Agg) => { const x = metricValue(a, m); return Number.isFinite(x) ? x : -Infinity }
+  p.rows.sort((a, b) => (timeDim ? a.key.localeCompare(b.key) : v(b.total) - v(a.total)))
+  return p
+}
+
+/** Výnos podle klienta za období: top N a zbytek jako „Ostatní“. */
+export function topWithOther<T extends { key: string; value: number }>(items: T[], k: number): { key: string; value: number }[] {
+  const s = [...items].sort((a, b) => b.value - a.value)
+  if (s.length <= k + 1) return s
+  const rest = s.slice(k).reduce((a, b) => a + b.value, 0)
+  return [...s.slice(0, k), { key: 'Ostatní', value: rest }]
+}
+
+export interface Aging { notDue: number; d30: number; d60: number; d90: number; over90: number }
+/** Stáří nezaplacených faktur podle dnů po splatnosti. */
+export function receivablesAging(invoices: Invoice[], today: string): Aging {
+  const r: Aging = { notDue: 0, d30: 0, d60: 0, d90: 0, over90: 0 }
+  const t = Date.parse(today)
+  for (const i of invoices) {
+    if (i.paid_date) continue
+    const days = i.due_date ? Math.floor((t - Date.parse(i.due_date)) / 864e5) : 0
+    const a = n(i.amount)
+    if (days <= 0) r.notDue += a
+    else if (days <= 30) r.d30 += a
+    else if (days <= 60) r.d60 += a
+    else if (days <= 90) r.d90 += a
+    else r.over90 += a
+  }
+  return r
+}
+
+export interface Backlog { remaining: number; pipeline: number; avgMonthlyRev: number; months: number }
+/**
+ * Zásoba práce: kolik ještě zbývá „odpracovat“ na běžících fixních zakázkách (cena − výnos dosud)
+ * a kolik je v nabídkách. Měsíce = zásoba / průměrný měsíční výnos za poslední 3 uzavřené měsíce.
+ */
+export function backlog(d: Data, c = new Ctx(d)): Backlog {
+  let remaining = 0, pipeline = 0
+  for (const p of d.projects) {
+    if (p.type === 'fixed' && (p.status === 'run' || p.status === 'hold')) {
+      const base = Math.max(c.budgetH(p), c.lifeHours.get(p.id) || 0)
+      const done = base ? (c.lifeHours.get(p.id) || 0) / base : n(p.progress_pct) / 100
+      remaining += Math.max(0, n(p.value) * (1 - done))
+    }
+    if (p.status === 'offer' && p.type === 'fixed') pipeline += n(p.value)
+  }
+  const cur = ym(d.today)
+  const s = summarize(d, addMonths(cur, -3), addMonths(cur, -1))
+  const avg = s.tot.rev / 3
+  return { remaining, pipeline, avgMonthlyRev: avg, months: avg ? remaining / avg : NaN }
+}
+
+/** Měsíční ukazatele pro grafy vedení. */
+export function monthlyKpis(S: Summary) {
+  return S.months.map((m) => {
+    const o = S.mon[m], cost = o.pers + o.dir + o.ovh
+    return {
+      month: m, rev: o.rev, cost, profit: o.rev - cost,
+      util: o.cap ? o.bill / o.cap : NaN,
+      rate: o.bill ? o.rev / o.bill : NaN,
+      breakEven: o.bill ? cost / o.bill : NaN,
+    }
+  })
+}
+
+/** Jen fakta, která pro ukazatel dávají smysl (u hodin bez řádků přímých nákladů a naopak). */
+export function factsFor(fs: Fact[], m: Metric): Fact[] {
+  if (m === 'h' || m === 'bh' || m === 'billshare' || m === 'lab') return fs.filter((f) => f.h)
+  if (m === 'dir') return fs.filter((f) => f.dir)
+  return fs
+}

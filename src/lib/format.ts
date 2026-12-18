@@ -13,3 +13,13 @@ export const num = (v: unknown) => {
 const MN = ['led', 'úno', 'bře', 'dub', 'kvě', 'čvn', 'čvc', 'srp', 'zář', 'říj', 'lis', 'pro']
 /** 'YYYY-MM' → 'led 26' */
 export const mlab = (m: string) => MN[+m.slice(5, 7) - 1] + ' ' + m.slice(2, 4)
+
+/** CSV pro český Excel: středník, desetinná čárka, BOM kvůli diakritice. */
+export function toCsv(rows: (string | number | null | undefined)[][]): string {
+  const cell = (v: string | number | null | undefined) => {
+    if (v == null || (typeof v === 'number' && !Number.isFinite(v))) return ''
+    const s = typeof v === 'number' ? String(Math.round(v * 100) / 100).replace('.', ',') : v
+    return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  }
+  return '\uFEFF' + rows.map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n'
+}
